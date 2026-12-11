@@ -7,6 +7,19 @@ format, and this project obeys [Semantic Versioning](https://semver.org/spec/v2.
 
 ## [Unreleased]
 
+## [1.9.2] - 2026-12-10
+
+### Fixed
+
+- **The grid reaches its last column after the window gets narrower.** With
+  the sheet list on the left, narrowing the window, snapping it to half the
+  screen, or zooming the grid in left the last columns past the window edge,
+  out of reach of the scrollbar. The grid now shrinks with its pane.
+- **Speech headers line up with their columns when the grid is zoomed out.**
+  With an always-visible scrollbar and the grid below 100%, scrolling all the
+  way right left the header row a few pixels to the right of the cells under
+  it.
+
 ## [1.9.1] - 2026-11-26
 
 ### Fixed
@@ -1205,7 +1218,8 @@ flow one round together without a server of ours in the middle.
 
 - Initial tagged release.
 
-[Unreleased]: https://github.com/shreerammodi/ebb/compare/v1.9.1...HEAD
+[Unreleased]: https://github.com/shreerammodi/ebb/compare/v1.9.2...HEAD
+[1.9.2]: https://github.com/shreerammodi/ebb/compare/v1.9.1...v1.9.2
 [1.9.1]: https://github.com/shreerammodi/ebb/compare/v1.9.0...v1.9.1
 [1.9.0]: https://github.com/shreerammodi/ebb/compare/v1.8.1...v1.9.0
 [1.8.1]: https://github.com/shreerammodi/ebb/compare/v1.8.0...v1.8.1
