@@ -93,6 +93,7 @@ import {
 } from "@/lib/grid/presenceDecor";
 import { setRemoteApply, type RemoteApplyHandler } from "@/lib/grid/remoteBridge";
 import { breakEmptiedLinks, REMOTE_WRITE, type GridChange } from "@/lib/grid/staleSource";
+import { alignHeaderUnderZoom } from "@/lib/grid/zoomedHeader";
 import { effectiveKeymap } from "@/lib/keymap/effective";
 import { resolveCommand } from "@/lib/keymap/resolve";
 import type { CellMeta, CellSource, FlowSheet } from "@/lib/model/flow";
@@ -619,6 +620,10 @@ export default memo(function HotGrid({ sheetId, pane }: { sheetId: string; pane:
         return () => {
             mountedRef.current = false;
         };
+    }, []);
+
+    const afterInit = useCallback(function (this: Handsontable) {
+        alignHeaderUnderZoom(this);
     }, []);
 
     // Mod+scroll zooms only the grid. Native listener (not React onWheel) so the
@@ -1637,6 +1642,7 @@ export default memo(function HotGrid({ sheetId, pane }: { sheetId: string; pane:
                     afterSelectionEnd={afterSelectionEnd}
                     afterBeginEditing={afterBeginEditing}
                     beforeKeyDown={beforeKeyDown}
+                    afterInit={afterInit}
                     licenseKey="non-commercial-and-evaluation"
                 />
             </div>
