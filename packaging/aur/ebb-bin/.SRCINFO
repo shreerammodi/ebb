@@ -1,6 +1,6 @@
 pkgbase = ebb-bin
 	pkgdesc = Keyboard-first, local-first editor for flowing competitive debate rounds
-	pkgver = 1.9.1
+	pkgver = 1.9.2
 	pkgrel = 1
 	url = https://github.com/shreerammodi/ebb
 	install = ebb-bin.install
@@ -13,7 +13,7 @@ pkgbase = ebb-bin
 	conflicts = ebb
 	conflicts = ebb-git
 	options = !debug
-	source = https://github.com/shreerammodi/ebb/releases/download/v1.9.1/ebb_1.9.1_amd64.deb
-	sha256sums = d55af2af783bd6d1de0ec800fd977cbc2718d7acb258711b9e0338fb89a843df
+	source = https://github.com/shreerammodi/ebb/releases/download/v1.9.2/ebb_1.9.2_amd64.deb
+	sha256sums = 18a713b37bf56e23682d3ac63764195731615208566088c088abd95cf731ac26
 
 pkgname = ebb-bin
