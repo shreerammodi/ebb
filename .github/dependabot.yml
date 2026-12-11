@@ -48,6 +48,15 @@ updates:
             update-types: ["version-update:semver-major"]
           - dependency-name: "@testing-library/jest-dom"
             update-types: ["version-update:semver-major"]
+          # Handsontable 19 breaks cell-metadata undo and redo, which the grid
+          # tests catch, and src/lib/grid/zoomedHeader.ts reaches into its
+          # Walkontable internals, which nothing but a look at the zoomed grid
+          # catches. The grid and its React wrapper share a version and move
+          # together, by hand, in one change.
+          - dependency-name: handsontable
+            update-types: ["version-update:semver-major"]
+          - dependency-name: "@handsontable/react-wrapper"
+            update-types: ["version-update:semver-major"]
 
     # The Rust half of the tree is the half that terminates bytes off the
     # network - QUIC, TLS, DNS, the relay client - and it is 693 packages deep.
