@@ -49,7 +49,7 @@ describe("breakEmptiedLinks", () => {
             afterUndo: () => restoreMetaUndo(hot),
             afterRedo: () => restoreMetaRedo(hot),
         });
-        hot.setCellMeta(0, 0, "className", "flow-card");
+        hot.setCellMeta(0, 0, "className", "flow-bold");
         hot.setCellMeta(0, 0, "source", SRC);
     });
 
@@ -64,7 +64,7 @@ describe("breakEmptiedLinks", () => {
         hot.emptySelectedCells();
 
         expect(sourceAt(0, 0)).toBeUndefined();
-        expect(hot.getCellMeta(0, 0).className).toBe("flow-card");
+        expect(hot.getCellMeta(0, 0).className).toBe("flow-bold");
     });
 
     it("brings the link back when the user undoes the delete", () => {
@@ -86,7 +86,7 @@ describe("breakEmptiedLinks", () => {
         const undo = hot.getPlugin("undoRedo") as unknown as { undo(): void; redo(): void };
         undo.undo();
         expect(hot.getDataAtCell(0, 0)).toBe("Perm solves");
-        expect(hot.getCellMeta(0, 0).className).toBe("flow-card");
+        expect(hot.getCellMeta(0, 0).className).toBe("flow-bold");
         expect(sourceAt(0, 0)).toEqual(SRC);
 
         undo.redo();
@@ -119,6 +119,32 @@ describe("breakEmptiedLinks", () => {
         (hot.getPlugin("undoRedo") as unknown as { undo(): void }).undo();
         expect(hot.getDataAtCell(1, 0)).toBe("c");
         expect(hot.getCellMeta(1, 0).className).toBe("flow-bold flow-extended");
+    });
+
+    it("drops the card marker an extension copied when its cell is emptied, with undo", () => {
+        hot.setCellMeta(1, 0, "className", "flow-bold flow-card flow-extended");
+        hot.selectCell(1, 0);
+        hot.emptySelectedCells();
+
+        expect(hot.getCellMeta(1, 0).className).toBe("flow-bold");
+
+        (hot.getPlugin("undoRedo") as unknown as { undo(): void }).undo();
+        expect(hot.getCellMeta(1, 0).className).toBe("flow-bold flow-card flow-extended");
+    });
+
+    it("drops the card marker from an emptied cell that was never extended", () => {
+        hot.setCellMeta(1, 0, "className", "flow-card");
+        hot.selectCell(1, 0);
+        hot.emptySelectedCells();
+
+        expect(hot.getCellMeta(1, 0).className).toBe("");
+    });
+
+    it("keeps the card marker when the user shortens the text", () => {
+        hot.setCellMeta(1, 0, "className", "flow-card");
+        hot.setDataAtCell(1, 0, "shorter");
+
+        expect(hot.getCellMeta(1, 0).className).toBe("flow-card");
     });
 
     it("keeps the extension arrow when the user shortens the text", () => {

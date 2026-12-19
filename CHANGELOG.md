@@ -7,6 +7,12 @@ format, and this project obeys [Semantic Versioning](https://semver.org/spec/v2.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Deleting a cell's text takes its card marker with it.** Emptying a cell
+  marked as a card left the blue rule under a blank cell, which showed most
+  after extending a card and then deleting the copy.
+
 ## [1.9.2] - 2026-12-10
 
 ### Fixed

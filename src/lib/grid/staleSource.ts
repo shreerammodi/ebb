@@ -13,7 +13,7 @@
  */
 
 import type { CellGrid } from "./cellShift";
-import { EXTENDED_CLASS } from "./codec";
+import { CARD_CLASS, EXTENDED_CLASS } from "./codec";
 import { attachMetaUndo, snapshotClasses } from "./metaUndo";
 
 /**
@@ -53,21 +53,26 @@ function hasToken(className: unknown, token: string): boolean {
     return tokens(className).includes(token);
 }
 
-function withoutToken(className: unknown, token: string): string {
+/** The marks that describe a cell's text, so they leave with it. */
+const TEXT_BOUND = [EXTENDED_CLASS, CARD_CLASS];
+
+function withoutTextBound(className: unknown): string {
     return tokens(className)
-        .filter((t) => t !== token)
+        .filter((t) => !TEXT_BOUND.includes(t))
         .join(" ");
 }
 
 /**
  * Clears stale meta from every cell `changes` emptied, and pairs the clear with
- * the undo action the write just pushed. A direct edit keeps decorations; a cut
- * moves only text, so its source decorations must be removed explicitly.
+ * the undo action the write just pushed. A direct edit keeps the decorations
+ * that style a cell; a cut moves only text, so its source decorations must be
+ * removed explicitly.
  *
- * The extension arrow goes with the text on either path. Like a source, it is
- * a claim about where the text came from rather than a decoration the debater
- * chose, so an emptied cell has nothing left to mark, and text typed there
- * later is not an extension.
+ * The extension arrow and the card marker go with the text on either path.
+ * Like a source, each says what the text is rather than how the cell looks: an
+ * emptied cell holds no extension and no evidence, and a card rule left under
+ * a blank cell reads as a card that is not there. An extension copies its
+ * argument's card marker, so deleting the copy is where the leftover shows.
  *
  * Call it from `afterChange`: Handsontable records the undo action on
  * `beforeChange`, so the action this snapshot binds to is already on the stack.
@@ -83,8 +88,8 @@ export function breakEmptiedLinks(
         const col = Number(prop);
         if (!Number.isInteger(col) || !isEmpty(newValue)) continue;
         const meta = grid.getCellMeta(row, col);
-        const extended = hasToken(meta.className, EXTENDED_CLASS);
-        if (meta.source || extended || (clearDecorations && meta.className)) {
+        const textBound = TEXT_BOUND.some((token) => hasToken(meta.className, token));
+        if (meta.source || textBound || (clearDecorations && meta.className)) {
             hits.push([row, col]);
         }
     }
@@ -98,7 +103,7 @@ export function breakEmptiedLinks(
             row,
             col,
             "className",
-            clearDecorations ? "" : withoutToken(className, EXTENDED_CLASS),
+            clearDecorations ? "" : withoutTextBound(className),
         );
         grid.setCellMeta(row, col, "source", undefined);
     }
