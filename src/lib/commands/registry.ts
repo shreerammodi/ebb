@@ -32,6 +32,7 @@ export type CommandId =
     | "cell.move"
     | "cell.extend"
     | "cell.numberArg"
+    | "cell.numberPrevArg"
     | "cell.jumpToSource"
     | "cell.sendToDoc"
     | "sheet.next"
@@ -125,6 +126,11 @@ export const COMMANDS: Record<CommandId, CommandDef> = {
         id: "cell.numberArg",
         label: "Insert argument number",
         keywords: "marker count numbering line up",
+    },
+    "cell.numberPrevArg": {
+        id: "cell.numberPrevArg",
+        label: "Insert previous speech's argument number",
+        keywords: "marker count numbering line up answer",
     },
     "cell.jumpToSource": {
         id: "cell.jumpToSource",
@@ -236,6 +242,7 @@ export const EDITS_ROUND: Record<CommandId, boolean> = {
     "cell.move": true,
     "cell.extend": true,
     "cell.numberArg": true,
+    "cell.numberPrevArg": true,
     "cell.jumpToSource": false,
     "cell.sendToDoc": false,
     "sheet.next": false,
@@ -323,6 +330,7 @@ export const GRID_SCOPED: Record<CommandId, boolean> = {
     "cell.move": true,
     "cell.extend": true,
     "cell.numberArg": true,
+    "cell.numberPrevArg": true,
     "cell.jumpToSource": true,
     "cell.sendToDoc": true,
     "sheet.next": false,

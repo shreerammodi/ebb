@@ -198,8 +198,12 @@ function runInsertCell(where: "at" | "below"): void {
  * is left open in its editor, so the debater types the argument straight
  * after it; an editor already open keeps what was typed and where the caret
  * was.
+ *
+ * `from` picks whose marker is written: the cursor's own speech, or the
+ * speech in the column before it, which is the one being answered. Either way
+ * the count runs down the cursor's column, where the markers are written.
  */
-function runNumberArg(): void {
+function runNumberArg(from: "own" | "previous" = "own"): void {
     const hot = getActiveHot();
     const sel = hot?.getSelectedLast();
     const editor = hot?.getActiveEditor();
@@ -210,7 +214,11 @@ function runNumberArg(): void {
     const sheet = round?.sheets.find((s) => s.id === getActiveSheetId());
     const at = toModelCol(gridCol(col), getActiveSpacers());
     if (!round || !sheet || at === null) return;
-    const speech = columnsForFlowSheet(round, sheet)[at]?.short;
+    if (from === "previous" && at === 0) {
+        toast.error("No earlier speech on this sheet");
+        return;
+    }
+    const speech = columnsForFlowSheet(round, sheet)[from === "previous" ? at - 1 : at]?.short;
     if (!speech) return;
 
     const n = nextArgNumber(hot.getDataAtCol(col), row, argMarker, speech);
@@ -494,6 +502,9 @@ export function executeCommand(id: CommandId): void {
             return;
         case "cell.numberArg":
             runNumberArg();
+            return;
+        case "cell.numberPrevArg":
+            runNumberArg("previous");
             return;
 
         // --- CardMirror -------------------------------------------------------

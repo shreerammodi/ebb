@@ -435,6 +435,57 @@ describe("argument numbers", () => {
         expect(hot.getActiveEditor()!.isOpened()).toBe(true);
         expect(box().value).toBe("2AC #3 ");
     });
+
+    it("writes the marker of the speech being answered, counted down its own column", async () => {
+        const hot = await numbered();
+        hot.selectCell(3, 2);
+
+        act(() => executeCommand("cell.numberPrevArg"));
+        expect(box().value).toBe("1NC #1 ");
+        act(() => hot.getActiveEditor()!.finishEditing());
+
+        hot.selectCell(4, 2);
+        act(() => executeCommand("cell.numberPrevArg"));
+        expect(box().value).toBe("1NC #2 ");
+
+        // The two counts share a column and never read each other's markers.
+        act(() => hot.getActiveEditor()!.finishEditing());
+        hot.selectCell(5, 2);
+        act(() => executeCommand("cell.numberArg"));
+        expect(box().value).toBe("2AC #3 ");
+    });
+
+    it("writes nothing in the first speech, which answers no one", async () => {
+        const hot = await numbered();
+        hot.selectCell(0, 0);
+
+        act(() => executeCommand("cell.numberPrevArg"));
+
+        expect(hot.getActiveEditor()!.isOpened()).toBe(false);
+        expect(hot.getDataAtCell(0, 0)).toBeNull();
+    });
+
+    it("answers Meta/Ctrl+Shift+Enter in the editor with the previous speech's marker", async () => {
+        const hot = await numbered();
+        hot.selectCell(4, 2);
+        hot.getActiveEditor()!.beginEditing();
+
+        const mac = /Mac/.test(navigator.platform);
+        act(() => {
+            box().dispatchEvent(
+                new KeyboardEvent("keydown", {
+                    key: "Enter",
+                    shiftKey: true,
+                    metaKey: mac,
+                    ctrlKey: !mac,
+                    bubbles: true,
+                }),
+            );
+        });
+
+        expect(hot.getActiveEditor()!.isOpened()).toBe(true);
+        expect(box().value).toBe("1NC #1 ");
+    });
 });
 
 describe("speech alignment", () => {

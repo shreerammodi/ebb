@@ -7,6 +7,14 @@ format, and this project obeys [Semantic Versioning](https://semver.org/spec/v2.
 
 ## [Unreleased]
 
+### Added
+
+- **Insert previous speech's argument number (Meta+Shift+Enter,
+  Ctrl+Shift+Enter off Mac).** Writes the next marker for the speech being
+  answered, such as "1AR #1" from the 2NR column, counting on from the
+  nearest such marker above it in the same column. It follows the same
+  template in Settings > Editor as Insert argument number.
+
 ### Fixed
 
 - **Deleting a cell's text takes its card marker with it.** Emptying a cell
