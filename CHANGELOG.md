@@ -20,6 +20,9 @@ format, and this project obeys [Semantic Versioning](https://semver.org/spec/v2.
 - **Deleting a cell's text takes its card marker with it.** Emptying a cell
   marked as a card left the blue rule under a blank cell, which showed most
   after extending a card and then deleting the copy.
+- **The arrow that shows a collapsed sheet list points toward it.** With the
+  sheet list at the top, the arrow beside the sheet name pointed up; it now
+  points down, and up for a list at the bottom.
 
 ## [1.9.2] - 2026-12-10
 

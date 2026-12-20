@@ -131,9 +131,9 @@ export default function Workspace() {
                                                                     data-testid="expand-sheet-ribbon"
                                                                 >
                                                                     {top ? (
-                                                                        <CaretUp size={14} />
-                                                                    ) : (
                                                                         <CaretDown size={14} />
+                                                                    ) : (
+                                                                        <CaretUp size={14} />
                                                                     )}
                                                                 </button>
                                                             </Tip>
