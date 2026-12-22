@@ -72,11 +72,11 @@ Formatting is `oxfmt` (via `npm run format` / `format:check`), not Prettier.
       gate held. A relay is only reachable through a transport, and off there is
       none. Two gates rather than one, because they answer different
       questions: `collabLive()` is what the routes a debater takes by hand
-      ask, `startForRound` (`src/lib/collab/runtime.ts:166`) and `joinRound`
-      (`join.ts:78`), and `collabSettings()` is what code already holding a
-      transport reads, at `inviteListener.ts:65`, `persist.ts:35`, and
-      `runtime.ts:264`. Every one of them is held to the off case beside its
-      own behavior in `join.test.ts`, `inviteListener.test.ts`,
+      ask, `startForRound` (`src/lib/collab/runtime.ts`) and `joinRound`
+      (`join.ts`), and `collabSettings()` is what code already holding a
+      transport reads, in `startInviteListener`, `recoverReplica`,
+      `persistReplica`, and `resumeSession`. Every one of them is held to the
+      off case beside its own behavior in `join.test.ts`, `inviteListener.test.ts`,
       `runtimeInvites.test.ts`, and `persist.test.ts`; the two that also hold
       the idle listener to the case where shared editing is on and
       `collabListenEnabled` is off are `inviteListener.test.ts` and
@@ -230,7 +230,6 @@ Formatting is `oxfmt` (via `npm run format` / `format:check`), not Prettier.
 
 ## Comments
 
-Distilled from a 2026-07 audit that pruned drifted comments across `src/`.
 A comment earns its place by stating a why, an invariant, or a non-obvious
 edge case; otherwise leave the code bare.
 
@@ -246,10 +245,8 @@ edge case; otherwise leave the code bare.
   reviewer ("as requested"), and no left-in self-corrections ("... - wait,
   actually it calls orphanNode"). Resolve the thought, write the conclusion.
 - **Update docs when the code they describe changes.** JSDoc drifts silently
-  during refactors: after the `order` field became `row`, three navigation
-  docs still said "order"; a test kept "Re-import to pick up the new
-  navigator.platform" after the re-import was removed. When renaming a field
-  or restructuring, grep comments for the old name too.
+  during refactors. When renaming a field, removing a step or restructuring,
+  grep comments for the old name or step too.
 - **Attach JSDoc to the symbol it documents**, immediately above it - not
   above a neighboring cache variable or a sibling declaration.
 - **No mirror comments** that restate the adjacent line ("// clear on
@@ -314,9 +311,9 @@ edge case; otherwise leave the code bare.
   File menu still reach it by click.
 - **The start screen's letters are actions, and its cursor is on the arrows.**
   `n`, `o`, `j` and `s` run New flow, Open, Join with a code and Settings, and
-  `i` takes the oldest waiting invitation. `j` used to walk the column down;
-  it does not, because a debater arriving with a code has no round open and
-  the start screen is the only place they can be standing. `k` still walks up,
+  `i` takes the oldest waiting invitation. `j` is Join and not a cursor key,
+  because a debater arriving with a code has no round open and the start
+  screen is the only place they can be standing. `k` walks the cursor up,
   and the arrows walk both ways. Join is also in the File menu, click-only
   like the rest of the collaboration commands, and `menuDispatch`'s
   `GLOBAL_COMMANDS` is what lets it run off the flow route.
