@@ -35,6 +35,8 @@ format, and this project obeys [Semantic Versioning](https://semver.org/spec/v2.
   earlier still send a large round whole.
 - **A large paste in insert mode no longer freezes the window.** Pasting a few
   hundred rows across every speech could hold ebb for a second or more.
+- **The reason for decision header lines up with the toolbar beside it.** In the
+  decision view it sat a few pixels short, so the line under the two broke.
 - **The reason for decision panel resizes from its whole left edge.** The
   notes editor covered all of the handle but the part beside the header. The
   width now also carries over between rounds.

@@ -37,7 +37,7 @@ import RfdEditor, { RfdModeTabs, type RfdMode } from "./RfdEditor";
 const FLOW_COL_WIDTH = 200;
 const CX_COL_WIDTH = 170;
 
-const RFD_DEFAULT_WIDTH = "30%";
+const RFD_DEFAULT_WIDTH = "30vw";
 /** The most of the window the RFD panel may take, leaving the sheets the rest. */
 const RFD_MAX_SHARE = 0.7;
 
@@ -305,12 +305,12 @@ function RfdPanel() {
             ref={panel}
             aria-label="Reason for decision"
             data-testid="decision-rfd"
-            className="border-border bg-card relative flex flex-none flex-col border-l"
+            className="border-border bg-card relative row-span-2 grid grid-rows-subgrid border-l"
             style={{
                 width: dragWidth ?? savedWidth ?? RFD_DEFAULT_WIDTH,
                 minWidth: RFD_MIN_WIDTH,
                 // A width saved in a wide window still leaves the sheets room in a narrow one.
-                maxWidth: `${RFD_MAX_SHARE * 100}%`,
+                maxWidth: `${RFD_MAX_SHARE * 100}vw`,
             }}
         >
             {/* Above the editor: CodeMirror positions itself, so it would
@@ -327,7 +327,7 @@ function RfdPanel() {
                 onKeyDown={handleResizeKey}
                 className="hover:after:bg-border focus-visible:after:bg-ring absolute inset-y-0 -left-1 z-10 w-2 cursor-col-resize touch-none outline-none after:absolute after:inset-y-0 after:left-1/2 after:w-px after:bg-transparent after:transition-colors"
             />
-            <div className="border-border flex h-9 flex-none items-center justify-between gap-2 border-b px-3.5">
+            <div className="border-border flex min-h-9 items-center justify-between gap-2 border-b px-3.5">
                 <span className="text-foreground truncate text-[12px] font-semibold tracking-wider uppercase">
                     Reason for decision
                 </span>
@@ -346,7 +346,9 @@ function RfdPanel() {
                     </Tip>
                 </div>
             </div>
-            <RfdEditor mode={mode} />
+            <div className="flex min-h-0 min-w-0 flex-col">
+                <RfdEditor mode={mode} />
+            </div>
         </section>
     );
 }
@@ -362,17 +364,22 @@ export default function DecisionView() {
     );
 
     return (
-        <div data-testid="decision-view" className="no-print flex min-h-0 min-w-0 flex-1">
-            <div className="flex min-w-0 flex-1 flex-col">
+        // Both halves take their rows from this grid, so the toolbar and the RFD
+        // header stay one height, including when hidden sheets wrap the toolbar.
+        <div
+            data-testid="decision-view"
+            className="no-print grid min-h-0 min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_minmax(0,1fr)]"
+        >
+            <div className="row-span-2 grid min-w-0 grid-rows-subgrid">
                 {round && <Toolbar round={round} hidden={panels.hidden} />}
                 {panels.shown.length > 0 ? (
-                    <div className="flex min-h-0 flex-1 overflow-x-auto">
+                    <div className="row-start-2 flex min-h-0 min-w-0 overflow-x-auto">
                         {panels.shown.map((panel) => (
                             <Panel key={panel.sheet.id} panel={panel} />
                         ))}
                     </div>
                 ) : (
-                    <p className="text-muted-foreground p-6 text-[13px]">
+                    <p className="text-muted-foreground row-start-2 p-6 text-[13px]">
                         No sheets shown. A sheet appears here once the speeches shown or its
                         cross-ex have text in them
                         {panels.hidden.length > 0 &&
