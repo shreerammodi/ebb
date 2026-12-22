@@ -17,6 +17,13 @@
 
 import type { ModelCol } from "@/lib/grid/colSpace";
 
+/**
+ * The least time between two cursor moves on the wire. Close enough together
+ * to read as movement, and far enough apart that a held arrow key does not
+ * send a message per row.
+ */
+export const CURSOR_MS = 60;
+
 /** Refresh cadence while a peer is anywhere at all. */
 export const HEARTBEAT_MS = 250;
 /**

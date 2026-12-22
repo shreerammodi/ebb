@@ -20,12 +20,21 @@ format, and this project obeys [Semantic Versioning](https://semver.org/spec/v2.
 
 ### Changed
 
+- **A partner's cursor and edits arrive sooner.** Their cursor follows about
+  four times as often, and an edit goes out as soon as it is made instead of
+  after a short wait. Drawing the cursor no longer redraws the whole grid.
 - **More setting descriptions are trimmed.** Default zoom and Bold cells no
   longer carry a line that repeats the title, and Insert paste and Append mode
   are worded more briefly.
 
 ### Fixed
 
+- **A very large round can be shared.** Past roughly 9,000 cells typed in a
+  session, the round no longer fit in one message and the connection dropped
+  each time a partner tried to join. Partners should update too: 1.9.2 and
+  earlier still send a large round whole.
+- **A large paste in insert mode no longer freezes the window.** Pasting a few
+  hundred rows across every speech could hold ebb for a second or more.
 - **The reason for decision panel resizes from its whole left edge.** The
   notes editor covered all of the handle but the part beside the header. The
   width now also carries over between rounds.

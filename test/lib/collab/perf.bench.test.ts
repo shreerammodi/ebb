@@ -5,9 +5,11 @@ import { projectDoc, projectSheet, seedDoc } from "@/lib/collab/doc";
 import { gridPatchFor } from "@/lib/collab/gridPatch";
 import { sheetDigest } from "@/lib/collab/hash";
 import { merge } from "@/lib/collab/merge";
-import { applyOp, type CollabOp, type OpContext } from "@/lib/collab/ops";
+import { applyOp, applyOps, type CollabOp, type OpContext } from "@/lib/collab/ops";
+import { openSpanOps } from "@/lib/collab/spanOps";
 import { createClock } from "@/lib/collab/stamp";
 import type { CollabDoc } from "@/lib/collab/types";
+import { modelCol } from "@/lib/grid/colSpace";
 import { makeFlowRound, makeFlowSheet, type FlowRound } from "@/lib/model/flow";
 
 /**
@@ -133,6 +135,20 @@ describe("collaboration under a full round", () => {
             applyOp(doc, { kind: "insertRow", sheetId, row: 20 }, alex);
         });
         expect(record("applyOp insertRow across 7 columns", ms, 20)).toBeLessThan(20);
+    });
+
+    it("opens and fills a 200-row paste across every column", () => {
+        const ops: CollabOp[] = [];
+        for (let c = 0; c < COLS; c++) ops.push(...openSpanOps(sheetId, modelCol(c), 10, 200));
+        for (let r = 0; r < 200; r++) {
+            for (let c = 0; c < COLS; c++) {
+                ops.push({ kind: "cellText", sheetId, col: c, row: 10 + r, text: "pasted" });
+            }
+        }
+        const ms = timeMedian(10, () => {
+            applyOps(doc, ops, alex);
+        });
+        expect(record("applyOps, insert-paste of 200x7", ms, 100)).toBeLessThan(100);
     });
 
     // --- The push path, once per typing burst --------------------------------

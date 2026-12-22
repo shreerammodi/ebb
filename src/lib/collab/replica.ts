@@ -17,7 +17,7 @@ import type { FlowRound, FlowSheet } from "@/lib/model/flow";
 import { vectorOf } from "./delta";
 import { projectDoc, seedDoc, seedSheet } from "./doc";
 import { sheetDigest } from "./hash";
-import { applyOp, type CollabOp } from "./ops";
+import { applyOps, type CollabOp } from "./ops";
 import { createClock, ORIGIN_STAMP, type Clock } from "./stamp";
 import type { CollabDoc, CollabSheet } from "./types";
 
@@ -105,8 +105,16 @@ export function replicaRoundId(): string | null {
 
 /** Mirrors one local edit. A no-op with no round open, so a late hook is safe. */
 export function recordOp(op: CollabOp): void {
-    if (!live) return;
-    live.doc = applyOp(live.doc, op, { actor: live.actor, clock: live.clock });
+    recordOps([op]);
+}
+
+/**
+ * Mirrors one edit that takes several ops to say. Handed over together, a
+ * paste costs one copy of the sheet; one at a time it costs a copy per op.
+ */
+export function recordOps(ops: readonly CollabOp[]): void {
+    if (!live || ops.length === 0) return;
+    live.doc = applyOps(live.doc, ops, { actor: live.actor, clock: live.clock });
     onLocalChange?.();
 }
 

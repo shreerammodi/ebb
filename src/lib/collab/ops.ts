@@ -6,12 +6,20 @@
  * without a heuristic. Every op returns a new document; nothing here mutates.
  */
 
+import { MAX_FLOW_COLS } from "@/lib/grid/flowColumns";
 import type { CellMeta, FlowSheet } from "@/lib/model/flow";
 
-import { liveCells, seedSheet, sheetWidth } from "./doc";
+import { MAX_ROWS, seedSheet, sheetWidth } from "./doc";
 import { isRank, rankBetween } from "./rank";
 import type { Clock, Stamp } from "./stamp";
-import { cellKey, type CollabCell, type CollabDoc, type CollabSheet, type Json } from "./types";
+import {
+    cellKey,
+    compareCells,
+    type CollabCell,
+    type CollabDoc,
+    type CollabSheet,
+    type Json,
+} from "./types";
 
 export interface OpContext {
     actor: string;
@@ -34,10 +42,6 @@ function withSheet(doc: CollabDoc, sheetId: string, sheet: CollabSheet): CollabD
     return { ...doc, sheets: { ...doc.sheets, [sheetId]: sheet } };
 }
 
-function withCells(sheet: CollabSheet, cells: Record<string, CollabCell>): CollabSheet {
-    return { ...sheet, cells: { ...sheet.cells, ...cells } };
-}
-
 function blankCell(col: number, rank: string, actor: string, stamp: Stamp): CollabCell {
     return {
         col,
@@ -49,6 +53,79 @@ function blankCell(col: number, rank: string, actor: string, stamp: Stamp): Coll
         metaStamp: stamp,
         deleted: null,
     };
+}
+
+/** One column of a draft: its live cells in row order, and every rank it has spent. */
+interface DraftColumn {
+    live: CollabCell[];
+    /**
+     * Tombstones included, and only ranks this build can order: `nextAbove`
+     * hands one back as the ceiling, and `rankBetween` asserts its invariants
+     * by throwing, which would land mid-keystroke. A replica written before
+     * the merge checked for that can still hold one.
+     */
+    taken: string[];
+}
+
+/**
+ * A sheet being rewritten by a run of ops.
+ *
+ * The cell map is copied once, when the draft opens, and the columns are
+ * indexed the first time an op reaches them. A paste is hundreds of ops on one
+ * sheet, and copying and re-sorting the sheet for each of them freezes the
+ * window for a second or more. The cells themselves are never written to: the
+ * document the draft was opened from still holds them.
+ */
+interface Draft {
+    sheet: CollabSheet;
+    cells: Record<string, CollabCell>;
+    columns: Map<number, DraftColumn>;
+    width: number;
+}
+
+function openDraft(sheet: CollabSheet): Draft {
+    return {
+        sheet,
+        cells: { ...sheet.cells },
+        columns: new Map(),
+        width: sheetWidth(sheet),
+    };
+}
+
+function columnOf(draft: Draft, col: number): DraftColumn {
+    const known = draft.columns.get(col);
+    if (known) return known;
+    const column: DraftColumn = { live: [], taken: [] };
+    for (const cell of Object.values(draft.cells)) {
+        if (cell.col !== col) continue;
+        if (cell.deleted === null) column.live.push(cell);
+        if (isRank(cell.rank)) column.taken.push(cell.rank);
+    }
+    column.live.sort(compareCells);
+    draft.columns.set(col, column);
+    return column;
+}
+
+/** The live cell at a row, or nothing past the rows a column projects. */
+function cellAt(column: DraftColumn, row: number): CollabCell | undefined {
+    return row < MAX_ROWS ? column.live[row] : undefined;
+}
+
+/** Puts a new cell in the draft, at the place in its column its rank names. */
+function addCell(draft: Draft, column: DraftColumn, cell: CollabCell): void {
+    draft.cells[cellKey(cell.col, cell.rank, cell.actor)] = cell;
+    column.taken.push(cell.rank);
+    let low = 0;
+    let high = column.live.length;
+    while (low < high) {
+        const mid = (low + high) >> 1;
+        if (compareCells(column.live[mid], cell) < 0) low = mid + 1;
+        else high = mid;
+    }
+    column.live.splice(low, 0, cell);
+    if (Number.isInteger(cell.col) && cell.col < MAX_FLOW_COLS) {
+        draft.width = Math.max(draft.width, cell.col + 1);
+    }
 }
 
 /**
@@ -68,29 +145,17 @@ function blankCell(col: number, rank: string, actor: string, stamp: Stamp): Coll
  * one row apart, and the alternative is throwing mid-keystroke.
  */
 function freshRank(
-    sheet: CollabSheet,
-    pending: Record<string, CollabCell>,
+    draft: Draft,
+    column: DraftColumn,
     col: number,
     before: string | null,
     after: string | null,
     actor: string,
 ): string {
-    // Only ranks this build can order: `nextAbove` hands one back as the
-    // ceiling, and `rankBetween` asserts its invariants by throwing, which
-    // would land mid-keystroke. A replica written before that check reached the
-    // merge can still hold one.
-    const taken: string[] = [];
-    for (const cell of Object.values(sheet.cells)) {
-        if (cell.col === col && isRank(cell.rank)) taken.push(cell.rank);
-    }
-    for (const cell of Object.values(pending)) {
-        if (cell.col === col && isRank(cell.rank)) taken.push(cell.rank);
-    }
-
     /** The lowest rank the column holds above `floor`, or null for open sky. */
     function nextAbove(floor: string): string | null {
         let best: string | null = null;
-        for (const r of taken) if (r > floor && (best === null || r < best)) best = r;
+        for (const r of column.taken) if (r > floor && (best === null || r < best)) best = r;
         return best;
     }
 
@@ -101,7 +166,7 @@ function freshRank(
     const roof = isRank(after) ? after : null;
     const ceiling = floor !== null && roof !== null && floor >= roof ? nextAbove(floor) : roof;
     let rank = rankBetween(floor, ceiling);
-    while (sheet.cells[cellKey(col, rank, actor)] || pending[cellKey(col, rank, actor)]) {
+    while (draft.cells[cellKey(col, rank, actor)]) {
         // Step above the spent rank, staying below whatever occupies the next
         // position, so the new cell keeps the row the caller asked for.
         rank = rankBetween(rank, nextAbove(rank));
@@ -110,60 +175,115 @@ function freshRank(
 }
 
 /**
- * The cell a write lands on, plus the blanks a column needs to reach it. The
- * grid writes below the last stored row freely, so a column grows to meet it.
+ * Rewrites the cell a write lands on, after growing the column to reach it.
+ * The grid writes below the last stored row freely, so a column grows to meet
+ * it with blanks.
  */
-function growTo(
-    sheet: CollabSheet,
+function writeCell(
+    draft: Draft,
     col: number,
     row: number,
     ctx: OpContext,
-): { cells: Record<string, CollabCell>; target: CollabCell } {
-    const live = liveCells(sheet, col);
-    const existing = live[row];
-    if (existing) return { cells: {}, target: existing };
-    const cells: Record<string, CollabCell> = {};
-    let last = live[live.length - 1] ?? null;
-    for (let i = live.length; i <= row; i++) {
-        const rank = freshRank(sheet, cells, col, last?.rank ?? null, null, ctx.actor);
-        last = blankCell(col, rank, ctx.actor, ctx.clock.tick());
-        cells[cellKey(col, rank, ctx.actor)] = last;
+    change: (cell: CollabCell) => CollabCell,
+): void {
+    const column = columnOf(draft, col);
+    let target = cellAt(column, row);
+    if (!target) {
+        const count = Math.min(column.live.length, MAX_ROWS);
+        let last: CollabCell | null = column.live[count - 1] ?? null;
+        for (let i = count; i <= row; i++) {
+            const rank = freshRank(draft, column, col, last?.rank ?? null, null, ctx.actor);
+            last = blankCell(col, rank, ctx.actor, ctx.clock.tick());
+            addCell(draft, column, last);
+        }
+        target = last as CollabCell;
     }
-    return { cells, target: last as CollabCell };
+    const next = change(target);
+    draft.cells[cellKey(col, target.rank, target.actor)] = next;
+    column.live[column.live.indexOf(target)] = next;
 }
 
-function insertInColumn(
-    sheet: CollabSheet,
-    col: number,
-    row: number,
-    ctx: OpContext,
-): Record<string, CollabCell> {
-    const live = liveCells(sheet, col);
+function insertInColumn(draft: Draft, col: number, row: number, ctx: OpContext): void {
+    const column = columnOf(draft, col);
     const rank = freshRank(
-        sheet,
-        {},
+        draft,
+        column,
         col,
-        live[row - 1]?.rank ?? null,
-        live[row]?.rank ?? null,
+        cellAt(column, row - 1)?.rank ?? null,
+        cellAt(column, row)?.rank ?? null,
         ctx.actor,
     );
-    return {
-        [cellKey(col, rank, ctx.actor)]: blankCell(col, rank, ctx.actor, ctx.clock.tick()),
-    };
+    addCell(draft, column, blankCell(col, rank, ctx.actor, ctx.clock.tick()));
 }
 
-function removeInColumn(
-    sheet: CollabSheet,
-    col: number,
-    row: number,
-    stamp: Stamp,
-): Record<string, CollabCell> {
-    const cell = liveCells(sheet, col)[row];
-    if (!cell) return {};
-    return { [cellKey(col, cell.rank, cell.actor)]: { ...cell, deleted: stamp } };
+function removeInColumn(draft: Draft, col: number, row: number, stamp: Stamp): void {
+    const column = columnOf(draft, col);
+    const cell = cellAt(column, row);
+    if (!cell) return;
+    draft.cells[cellKey(col, cell.rank, cell.actor)] = { ...cell, deleted: stamp };
+    column.live.splice(row, 1);
 }
 
-export function applyOp(doc: CollabDoc, op: CollabOp, ctx: OpContext): CollabDoc {
+type CellOp = Extract<
+    CollabOp,
+    { kind: "cellText" | "cellMeta" | "insertCell" | "removeCell" | "insertRow" | "removeRow" }
+>;
+
+const CELL_OPS: Record<CellOp["kind"], true> = {
+    cellText: true,
+    cellMeta: true,
+    insertCell: true,
+    removeCell: true,
+    insertRow: true,
+    removeRow: true,
+};
+
+function isCellOp(op: CollabOp): op is CellOp {
+    return Object.hasOwn(CELL_OPS, op.kind);
+}
+
+function applyCellOp(draft: Draft, op: CellOp, ctx: OpContext): void {
+    switch (op.kind) {
+        case "cellText":
+            writeCell(draft, op.col, op.row, ctx, (cell) => ({
+                ...cell,
+                text: op.text,
+                textStamp: ctx.clock.tick(),
+            }));
+            return;
+
+        case "cellMeta":
+            writeCell(draft, op.col, op.row, ctx, (cell) => ({
+                ...cell,
+                meta: { ...(op.meta as Record<string, Json>) },
+                metaStamp: ctx.clock.tick(),
+            }));
+            return;
+
+        case "insertCell":
+            insertInColumn(draft, op.col, op.row, ctx);
+            return;
+
+        case "removeCell":
+            removeInColumn(draft, op.col, op.row, ctx.clock.tick());
+            return;
+
+        case "insertRow": {
+            const width = draft.width;
+            for (let col = 0; col < width; col++) insertInColumn(draft, col, op.row, ctx);
+            return;
+        }
+
+        case "removeRow": {
+            const stamp = ctx.clock.tick();
+            for (let col = 0; col < draft.width; col++) removeInColumn(draft, col, op.row, stamp);
+            return;
+        }
+    }
+}
+
+/** An op that touches registers or whole sheets, and no cell. */
+function applyShapeOp(doc: CollabDoc, op: Exclude<CollabOp, CellOp>, ctx: OpContext): CollabDoc {
     if (op.kind === "roundField") {
         return {
             ...doc,
@@ -176,81 +296,49 @@ export function applyOp(doc: CollabDoc, op: CollabOp, ctx: OpContext): CollabDoc
 
     const sheet = doc.sheets[op.sheetId];
     if (!sheet) return doc;
-
-    switch (op.kind) {
-        case "removeSheet":
-            return withSheet(doc, op.sheetId, { ...sheet, deleted: ctx.clock.tick() });
-
-        case "sheetField":
-            return withSheet(doc, op.sheetId, {
-                ...sheet,
-                fields: {
-                    ...sheet.fields,
-                    [op.path]: { value: op.value, stamp: ctx.clock.tick() },
-                },
-            });
-
-        case "cellText": {
-            const { cells, target } = growTo(sheet, op.col, op.row, ctx);
-            const key = cellKey(op.col, target.rank, target.actor);
-            return withSheet(
-                doc,
-                op.sheetId,
-                withCells(sheet, {
-                    ...cells,
-                    [key]: { ...target, text: op.text, textStamp: ctx.clock.tick() },
-                }),
-            );
-        }
-
-        case "cellMeta": {
-            const { cells, target } = growTo(sheet, op.col, op.row, ctx);
-            const key = cellKey(op.col, target.rank, target.actor);
-            return withSheet(
-                doc,
-                op.sheetId,
-                withCells(sheet, {
-                    ...cells,
-                    [key]: {
-                        ...target,
-                        meta: { ...(op.meta as Record<string, Json>) },
-                        metaStamp: ctx.clock.tick(),
-                    },
-                }),
-            );
-        }
-
-        case "insertCell":
-            return withSheet(
-                doc,
-                op.sheetId,
-                withCells(sheet, insertInColumn(sheet, op.col, op.row, ctx)),
-            );
-
-        case "removeCell":
-            return withSheet(
-                doc,
-                op.sheetId,
-                withCells(sheet, removeInColumn(sheet, op.col, op.row, ctx.clock.tick())),
-            );
-
-        case "insertRow": {
-            const cells: Record<string, CollabCell> = {};
-            const width = sheetWidth(sheet);
-            for (let col = 0; col < width; col++) {
-                Object.assign(cells, insertInColumn(sheet, col, op.row, ctx));
-            }
-            return withSheet(doc, op.sheetId, withCells(sheet, cells));
-        }
-
-        case "removeRow": {
-            const cells: Record<string, CollabCell> = {};
-            const stamp = ctx.clock.tick();
-            const width = sheetWidth(sheet);
-            for (let col = 0; col < width; col++) {
-                Object.assign(cells, removeInColumn(sheet, col, op.row, stamp));
-            }
-            return withSheet(doc, op.sheetId, withCells(sheet, cells));
-        }
+    if (op.kind === "removeSheet") {
+        return withSheet(doc, op.sheetId, { ...sheet, deleted: ctx.clock.tick() });
     }
+    return withSheet(doc, op.sheetId, {
+        ...sheet,
+        fields: { ...sheet.fields, [op.path]: { value: op.value, stamp: ctx.clock.tick() } },
+    });
+}
+
+/**
+ * A run of ops, in order, as one new document. The result is what applying
+ * them one at a time gives; neighbours on one sheet share a draft, so the run
+ * costs one copy of that sheet rather than one per op.
+ */
+export function applyOps(doc: CollabDoc, ops: readonly CollabOp[], ctx: OpContext): CollabDoc {
+    let out = doc;
+    let draft: Draft | null = null;
+    let draftId = "";
+
+    function settle(): void {
+        if (draft) out = withSheet(out, draftId, { ...draft.sheet, cells: draft.cells });
+        draft = null;
+    }
+
+    for (const op of ops) {
+        if (!isCellOp(op)) {
+            settle();
+            out = applyShapeOp(out, op, ctx);
+            continue;
+        }
+        if (!draft || draftId !== op.sheetId) {
+            settle();
+            const sheet = out.sheets[op.sheetId];
+            if (!sheet) continue;
+            draft = openDraft(sheet);
+            draftId = op.sheetId;
+        }
+        applyCellOp(draft, op, ctx);
+    }
+    settle();
+    return out;
+}
+
+export function applyOp(doc: CollabDoc, op: CollabOp, ctx: OpContext): CollabDoc {
+    return applyOps(doc, [op], ctx);
 }

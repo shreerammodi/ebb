@@ -4,7 +4,7 @@ import { seedDoc } from "@/lib/collab/doc";
 import { merge } from "@/lib/collab/merge";
 import { applyOp, type OpContext } from "@/lib/collab/ops";
 import { createMemoryNet, memoryRelay } from "@/lib/collab/peerLinkMemory";
-import { HEARTBEAT_MS } from "@/lib/collab/presence";
+import { CURSOR_MS, HEARTBEAT_MS } from "@/lib/collab/presence";
 import { knownRoundRelays } from "@/lib/collab/roundPeers";
 import { startCollabSession, type CollabSession } from "@/lib/collab/session";
 import { createClock } from "@/lib/collab/stamp";
@@ -433,18 +433,15 @@ describe("a partner's cursor across a session", () => {
         await host.stop();
     });
 
-    it("keeps arrowing off the wire, and the heartbeat carries where they landed", async () => {
+    it("keeps arrowing off the wire, and sends where they landed", async () => {
         const { host, guest } = await hostAndGuest();
-        guest.setCursor({ sheetId, col: modelCol(0), row: 0 });
-        await settle();
-
         // A debater holding the down arrow moves faster than anything needs to
         // hear about, so only the first of a burst goes out at once.
-        for (let row = 1; row <= 8; row++) guest.setCursor({ sheetId, col: modelCol(0), row });
-        await settle();
+        for (let row = 0; row <= 8; row++) guest.setCursor({ sheetId, col: modelCol(0), row });
+        for (let i = 0; i < 10; i++) await Promise.resolve();
         expect(getPresences()[0]).toMatchObject({ row: 0 });
 
-        clock.advance(HEARTBEAT_MS);
+        clock.advance(CURSOR_MS);
         for (let i = 0; i < 10; i++) await Promise.resolve();
         expect(getPresences()[0]).toMatchObject({ row: 8, editing: false });
         await host.stop();

@@ -37,7 +37,14 @@ import {
     type PeerLinkFactory,
     type WireMessage,
 } from "./peerLink";
-import { claim, HEARTBEAT_MS, releaseCell, releasePeer, type Presence } from "./presence";
+import {
+    claim,
+    CURSOR_MS,
+    HEARTBEAT_MS,
+    releaseCell,
+    releasePeer,
+    type Presence,
+} from "./presence";
 import { retryForever } from "./reconnect";
 import {
     forgetRoundPeer,
@@ -156,7 +163,7 @@ export interface CollabSession {
     setPresence(cell: CellRef | null): void;
     /**
      * Says where this side's cursor is. Claims nothing, so a partner parked on
-     * a cell never refuses a keystroke on it. Coalesced onto the heartbeat:
+     * a cell never refuses a keystroke on it. Coalesced to `CURSOR_MS`:
      * arrowing down a column moves the cursor faster than anything needs to
      * hear about, and the document is what the link is for.
      */
@@ -338,6 +345,10 @@ export async function startCollabSession(deps: CollabSessionDeps): Promise<Colla
     let held: CellRef | null = null;
     let at: CellRef | null = null;
     let cancelHeartbeat: (() => void) | null = null;
+    /** Runs while a cursor move has just gone out, holding back the next. */
+    let cancelMoves: (() => void) | null = null;
+    /** A cursor move is waiting for that window to end. */
+    let moved = false;
     const schedule = deps.schedule ?? defaultSchedule;
 
     /**
@@ -346,6 +357,7 @@ export async function startCollabSession(deps: CollabSessionDeps): Promise<Colla
      * side's table.
      */
     function broadcastPosition(): void {
+        moved = false;
         dropSpentClaim();
         const msg: WireMessage = held
             ? { type: "presence", cell: held }
@@ -370,9 +382,27 @@ export async function startCollabSession(deps: CollabSessionDeps): Promise<Colla
     }
 
     /**
-     * Refreshes the far side's TTL while this side is anywhere, and carries
-     * whatever a coalesced cursor move skipped. It stops on its own once there
-     * is nothing to say, so an idle pane costs no timer.
+     * Says where the cursor is, then holds later moves back for a window and
+     * sends only where they ended up. A window nothing moved in ends the run.
+     */
+    function sendMove(): void {
+        broadcastPosition();
+        cancelMoves?.();
+        cancelMoves = schedule(() => {
+            cancelMoves = null;
+            if (!stopped && moved) sendMove();
+        }, CURSOR_MS);
+    }
+
+    function stopMoves(): void {
+        cancelMoves?.();
+        cancelMoves = null;
+        moved = false;
+    }
+
+    /**
+     * Refreshes the far side's TTL while this side is anywhere. It stops on
+     * its own once there is nothing to say, so an idle pane costs no timer.
      */
     function armHeartbeat(): void {
         if (cancelHeartbeat) return;
@@ -901,13 +931,13 @@ export async function startCollabSession(deps: CollabSessionDeps): Promise<Colla
             // nothing, so the claim it left behind goes first.
             const freed = dropSpentClaim();
             if (held) return;
-            // A heartbeat already ticking will carry this within HEARTBEAT_MS,
-            // which is what keeps arrowing down a column off the wire. Two
-            // exceptions go at once: a cursor nobody is behind, because the
-            // tick that would have cleared it is about to stop, and a cell
-            // just handed back, because until that lands a partner typing
-            // into it is refused.
-            if (!cancelHeartbeat || cell === null || freed) broadcastPosition();
+            // A move inside the window waits for it to end, which is what keeps
+            // arrowing down a column off the wire. Two exceptions go at once:
+            // a cursor nobody is behind, because a marker must not outstay the
+            // peer, and a cell just handed back, because until that lands a
+            // partner typing into it is refused.
+            if (!cancelMoves || cell === null || freed) sendMove();
+            else moved = true;
             if (at) armHeartbeat();
             else stopHeartbeat();
         },
@@ -927,6 +957,7 @@ export async function startCollabSession(deps: CollabSessionDeps): Promise<Colla
             }
             live.clear();
             stopHeartbeat();
+            stopMoves();
             held = null;
             at = null;
             presences = [];

@@ -175,6 +175,32 @@ describe("HotGrid presence surface", () => {
         expect(hot.getCell(2, 1)?.dataset.peer).toBeUndefined();
     });
 
+    // A partner's cursor moves many times a second, and a render of the whole
+    // grid for each one is what a debater on this side would feel.
+    it("moves a mark without rendering the grid", async () => {
+        const hot = await mount();
+        const rendered = vi.fn();
+        hot.addHook("afterRender", rendered);
+
+        setPresences([at(SAM, 1, 2, Date.now(), true)]);
+        expect(hot.getCell(2, 1)).toHaveClass(PEER_CLASS, LOCK_CLASS);
+        setPresences([at(SAM, 0, 3, Date.now(), false)]);
+        expect(hot.getCell(3, 0)).toHaveClass(PEER_CLASS);
+        expect(hot.getCell(2, 1)).not.toHaveClass(PEER_CLASS, LOCK_CLASS);
+        expect(rendered).not.toHaveBeenCalled();
+
+        // A later render has to agree with what was painted by hand.
+        hot.render();
+        expect(hot.getCell(3, 0)?.dataset.peer).toBe("S");
+        expect(hot.rootElement.querySelectorAll(`td.${PEER_CLASS}`)).toHaveLength(1);
+    });
+
+    it("ignores a peer on a cell this grid does not hold", async () => {
+        const hot = await mount();
+        setPresences([at(SAM, 1, 900_000, Date.now(), false), at(KIM, 400, 1, Date.now(), false)]);
+        expect(hot.rootElement.querySelector(`td.${PEER_CLASS}`)).toBeNull();
+    });
+
     it("refuses a viewer's keystroke instead of losing it", async () => {
         useCollabStore.setState({ selfRole: "viewer" });
         const hot = await mount();

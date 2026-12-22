@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import { liveCells, projectDoc, seedDoc } from "@/lib/collab/doc";
-import { applyOp, type CollabOp, type OpContext } from "@/lib/collab/ops";
+import { applyOp, applyOps, type CollabOp, type OpContext } from "@/lib/collab/ops";
 import { createClock } from "@/lib/collab/stamp";
 import type { CollabDoc } from "@/lib/collab/types";
 import { makeFlowRound, makeFlowSheet, type FlowRound } from "@/lib/model/flow";
+
+import { makePrng, makeReplica, randomOp, sharedRound } from "./random";
 
 function fixture(): { round: FlowRound; doc: CollabDoc; sheetId: string; ctx: OpContext } {
     const round = makeFlowRound({});
@@ -175,5 +177,52 @@ describe("applyOp", () => {
             "sam",
             "",
         ]);
+    });
+});
+
+describe("applyOps", () => {
+    // A partner applies the same edits as cells keyed by rank and author, so a
+    // batch that derived one rank differently would leave a doubled row.
+    it("gives a run of ops the document they give one at a time", () => {
+        for (let seed = 1; seed <= 200; seed++) {
+            const round = sharedRound();
+            const rng = makePrng(seed);
+            const ids = round.sheets.map((s) => s.id);
+            const ops = Array.from({ length: 40 }, () => randomOp(rng, ids));
+            const together = makeReplica("alex", round, 1_000);
+            const apart = makeReplica("alex", round, 1_000);
+            expect(applyOps(together.doc, ops, together.ctx), `seed ${seed}`).toEqual(
+                run(apart.doc, apart.ctx, ops),
+            );
+        }
+    });
+
+    it("leaves the document it was given as it was", () => {
+        const { doc, sheetId, ctx } = fixture();
+        const before = structuredClone(doc);
+        applyOps(
+            doc,
+            [
+                { kind: "cellText", sheetId, col: 0, row: 0, text: "rewritten" },
+                { kind: "removeRow", sheetId, row: 1 },
+                { kind: "insertCell", sheetId, col: 0, row: 0 },
+            ],
+            ctx,
+        );
+        expect(doc).toEqual(before);
+    });
+
+    it("skips an op on a sheet that is not there and applies the rest", () => {
+        const { doc, sheetId, ctx } = fixture();
+        const out = applyOps(
+            doc,
+            [
+                { kind: "insertCell", sheetId: "gone", col: 0, row: 0 },
+                { kind: "cellText", sheetId, col: 0, row: 0, text: "kept" },
+            ],
+            ctx,
+        );
+        expect(liveCells(out.sheets[sheetId], 0)[0].text).toBe("kept");
+        expect(out.sheets.gone).toBeUndefined();
     });
 });

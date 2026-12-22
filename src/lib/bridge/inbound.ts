@@ -8,7 +8,8 @@
  * than hanging until the host's deadline.
  */
 
-import { recordOp } from "@/lib/collab/replica";
+import type { CollabOp } from "@/lib/collab/ops";
+import { recordOps } from "@/lib/collab/replica";
 import { openSpanOps } from "@/lib/collab/spanOps";
 import type { CellChange } from "@/lib/grid/cellShift";
 import { shiftSpan } from "@/lib/grid/cellShift";
@@ -89,15 +90,14 @@ function applyFlow(req: FlowRequest): BridgeReply {
     // column and writes it; re-deriving would re-key every cell in the sheet
     // from its row position, and a partner holding the old keys would merge
     // the two sets rather than recognise them.
-    if (state.insertPaste) {
-        for (const op of openSpanOps(sheet.id, at, row, cells.length)) recordOp(op);
-    }
+    const ops: CollabOp[] = state.insertPaste ? openSpanOps(sheet.id, at, row, cells.length) : [];
     cells.forEach((cell, i) => {
         // `at` is the model column the grid column `col` converts to, so what
         // goes on the wire is the cell and not the slot it is drawn in.
-        recordOp({ kind: "cellText", sheetId: sheet.id, col: at, row: row + i, text: cell.text });
-        recordOp({ kind: "cellMeta", sheetId: sheet.id, col: at, row: row + i, meta: cell.meta });
+        ops.push({ kind: "cellText", sheetId: sheet.id, col: at, row: row + i, text: cell.text });
+        ops.push({ kind: "cellMeta", sheetId: sheet.id, col: at, row: row + i, meta: cell.meta });
     });
+    recordOps(ops);
     return {
         status: 200,
         // Empty separator cells do not count as content written.

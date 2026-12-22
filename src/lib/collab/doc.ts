@@ -72,7 +72,7 @@ const ROUND_LOCAL_FIELDS: Record<string, true> = {
  * twenty-three sheets pass it, which is why the round's own budget is spent in
  * `projectDoc` rather than here.
  */
-const MAX_ROWS = 2048;
+export const MAX_ROWS = 2048;
 
 /** A sheet's live cells in one column, in row order. */
 export function liveCells(sheet: CollabSheet, col: number): CollabCell[] {

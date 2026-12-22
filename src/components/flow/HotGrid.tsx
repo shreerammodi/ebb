@@ -21,8 +21,9 @@ import {
     type ModelChange,
 } from "@/lib/collab/gridOps";
 import { gridPatchFor, type CellWrite, type GridPatch } from "@/lib/collab/gridPatch";
+import type { CollabOp } from "@/lib/collab/ops";
 import { planRemoteApply } from "@/lib/collab/remoteApply";
-import { getReplica, recordOp } from "@/lib/collab/replica";
+import { getReplica, recordOps } from "@/lib/collab/replica";
 import { rowOfIdentity, type CellRef } from "@/lib/collab/selection";
 import { openSpanOps, replaceSpanOps } from "@/lib/collab/spanOps";
 import { executeCommand } from "@/lib/commands/commands";
@@ -203,6 +204,35 @@ function smartJump(
         }
     }
     return { row: r, col: c };
+}
+
+/** Takes a partner's mark off a cell. */
+function clearPeerMark(TD: HTMLElement): void {
+    TD.classList.remove(PEER_CLASS, LOCK_CLASS);
+    delete TD.dataset.peer;
+}
+
+/**
+ * Marks a cell with the partner on it, or clears the mark when nobody is.
+ *
+ * Marked before the debater types into the cell, so a refusal on a cell a
+ * partner has an editor open on is predictable instead of a surprise. Presence
+ * expires against the clock, so a peer that vanished stops marking the cell on
+ * the next pass. Only a cell that carries a peer pays for the name lookup. The
+ * badge letter rides on the TD's dataset and is cleared unconditionally,
+ * because Handsontable reuses TD elements and resets className alone, so a
+ * stale letter would outlive the peer moving away.
+ */
+function paintPeerMark(TD: HTMLElement, sheetId: string | null, col: ModelCol, row: number): void {
+    clearPeerMark(TD);
+    const here = getPresences();
+    if (!sheetId || here.length === 0) return;
+    const { collabShowViewers, contacts } = useFlowStore.getState();
+    const peer = presenceOn(here, sheetId, col, row, Date.now(), collabShowViewers);
+    if (!peer) return;
+    TD.classList.add(PEER_CLASS);
+    if (peer.editing) TD.classList.add(LOCK_CLASS);
+    TD.dataset.peer = peerInitial(contactName(contacts, peer.endpointId));
 }
 
 /** Redraws the selection box over the travelling block after a nudge. */
@@ -575,10 +605,30 @@ export default memo(function HotGrid({ sheetId, pane }: { sheetId: string; pane:
 
     // A peer moving, claiming, or releasing a cell has to show up without
     // waiting for an unrelated render, so the table's own change drives the
-    // repaint. Only decorations move, so the pass is a render and never a data
-    // write.
+    // repaint. Only the marked cells are touched: a partner's cursor moves many
+    // times a second, and a render of the grid for each is the whole frame.
     useEffect(() => {
-        return onPresenceChanged(() => hotRef.current?.hotInstance?.render());
+        return onPresenceChanged(() => {
+            const hot = hotRef.current?.hotInstance;
+            const sid = currentSheetIdRef.current;
+            if (!hot || !sid) return;
+            const lead = loadedSpacersRef.current;
+            // Read off the DOM rather than remembered: a scroll or a render
+            // hands the TDs to other cells, and the marks are wherever the
+            // last pass left them.
+            for (const TD of hot.rootElement.querySelectorAll<HTMLElement>(`td.${PEER_CLASS}`)) {
+                clearPeerMark(TD);
+            }
+            for (const p of getPresences()) {
+                if (p.sheetId !== sid) continue;
+                const col = toGridCol(p.col, lead);
+                // A peer names its own row and column, and this grid may hold
+                // neither.
+                if (p.row >= hot.countRows() || col >= hot.countCols()) continue;
+                const TD = hot.getCell(p.row, col);
+                if (TD) paintPeerMark(TD, sid, p.col, p.row);
+            }
+        });
     }, []);
 
     // Turning viewers off has to take the marks already on screen with it, and
@@ -982,37 +1032,7 @@ export default memo(function HotGrid({ sheetId, pane }: { sheetId: string; pane:
             if (cellProperties.source && value !== null && value !== undefined && value !== "") {
                 TD.classList.add("cell-linked");
             }
-            // Where the partner is, marked before the debater types into the
-            // cell, so a refusal on a cell they have an editor open on is
-            // predictable instead of a surprise. Presence expires against the
-            // clock, so a peer that vanished stops marking the cell on the next
-            // pass. Only a cell that carries a peer pays for the name lookup;
-            // every other cell pays one class test. The badge letter rides on
-            // the TD's dataset and is cleared unconditionally, because
-            // Handsontable reuses TD elements and resets className alone, so a
-            // stale letter would outlive the peer moving away.
-            const sid = currentSheetIdRef.current;
-            const here = getPresences();
-            const peer =
-                sid && here.length > 0
-                    ? presenceOn(
-                          here,
-                          sid,
-                          at,
-                          row,
-                          Date.now(),
-                          useFlowStore.getState().collabShowViewers,
-                      )
-                    : null;
-            if (peer) {
-                TD.classList.add(PEER_CLASS);
-                if (peer.editing) TD.classList.add(LOCK_CLASS);
-                TD.dataset.peer = peerInitial(
-                    contactName(useFlowStore.getState().contacts, peer.endpointId),
-                );
-            } else {
-                delete TD.dataset.peer;
-            }
+            paintPeerMark(TD, currentSheetIdRef.current, at, row);
         },
         [],
     );
@@ -1054,7 +1074,7 @@ export default memo(function HotGrid({ sheetId, pane }: { sheetId: string; pane:
                     if (at === null) continue;
                     named.push([row, at, oldValue, newValue]);
                 }
-                for (const op of textOpsFromChanges(sid, named)) recordOp(op);
+                const ops = textOpsFromChanges(sid, named);
                 // What the clear left behind goes out with the text, so a
                 // partner's grid drops the stale source and arrow too.
                 for (const [row, col] of cleared) {
@@ -1063,8 +1083,9 @@ export default memo(function HotGrid({ sheetId, pane }: { sheetId: string; pane:
                     const left = classNameToMeta(
                         (hot!.getCellMeta(row, col).className ?? "") as string,
                     );
-                    recordOp({ kind: "cellMeta", sheetId: sid, col: at, row, meta: left ?? {} });
+                    ops.push({ kind: "cellMeta", sheetId: sid, col: at, row, meta: left ?? {} });
                 }
+                recordOps(ops);
             }
             // A sourced cell the user rewrote goes back out to the document it
             // came from, and so does a line they typed between two of them. The
@@ -1092,8 +1113,7 @@ export default memo(function HotGrid({ sheetId, pane }: { sheetId: string; pane:
         (index: number, amount: number, source?: string) => {
             if (source === REMOTE_WRITE) return;
             const sid = currentSheetIdRef.current;
-            if (sid)
-                for (const op of rowOpFromHook("insert", sid, index, amount, source)) recordOp(op);
+            if (sid) recordOps(rowOpFromHook("insert", sid, index, amount, source));
             snapshot();
         },
         [snapshot],
@@ -1103,8 +1123,7 @@ export default memo(function HotGrid({ sheetId, pane }: { sheetId: string; pane:
         (index: number, amount: number, _physicalRows: number[], source?: string) => {
             if (source === REMOTE_WRITE) return;
             const sid = currentSheetIdRef.current;
-            if (sid)
-                for (const op of rowOpFromHook("remove", sid, index, amount, source)) recordOp(op);
+            if (sid) recordOps(rowOpFromHook("remove", sid, index, amount, source));
             snapshot();
         },
         [snapshot],
@@ -1188,13 +1207,15 @@ export default memo(function HotGrid({ sheetId, pane }: { sheetId: string; pane:
             // which re-keys every cell out from under a partner holding it.
             const sid = currentSheetIdRef.current;
             if (sid) {
+                const ops: CollabOp[] = [];
                 for (const col of pasteCols(hot, shift)) {
                     // The shift's columns stay the grid's for the meta pass
                     // that follows the paste; only the ops speak in cells.
                     const at = toModelCol(col, loadedSpacersRef.current);
                     if (at === null) continue;
-                    for (const op of openSpanOps(sid, at, shift.row, shift.height)) recordOp(op);
+                    ops.push(...openSpanOps(sid, at, shift.row, shift.height));
                 }
+                recordOps(ops);
             }
         },
         [insertPaste],
@@ -1220,12 +1241,13 @@ export default memo(function HotGrid({ sheetId, pane }: { sheetId: string; pane:
         // pasted cells' new decorations still have to reach the replica.
         const sid = currentSheetIdRef.current;
         if (sid) {
+            const ops: CollabOp[] = [];
             for (const [row, col] of laid) {
                 const at = toModelCol(gridCol(col), loadedSpacersRef.current);
                 if (at === null) continue;
                 const meta = hot.getCellMeta(row, col);
                 const source = meta.source as CellSource | undefined;
-                recordOp({
+                ops.push({
                     kind: "cellMeta",
                     sheetId: sid,
                     col: at,
@@ -1236,6 +1258,7 @@ export default memo(function HotGrid({ sheetId, pane }: { sheetId: string; pane:
                     },
                 });
             }
+            recordOps(ops);
         }
         // afterChange snapshotted the pasted text while the meta was still
         // the old layout, so the store needs the settled state.
@@ -1352,7 +1375,7 @@ export default memo(function HotGrid({ sheetId, pane }: { sheetId: string; pane:
                             const texts = hot
                                 .getDataAtCol(col)
                                 .map((v) => (typeof v === "string" ? v : null));
-                            for (const op of replaceSpanOps(sid, at, 0, texts)) recordOp(op);
+                            recordOps(replaceSpanOps(sid, at, 0, texts));
                         }
                     }
                 } else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
