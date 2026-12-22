@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -27,7 +27,7 @@ beforeEach(() => {
     round.sheets[1].data = [["inherency", null, null, null, null, "case outweighs", "extend"]];
     round.sheets[1].meta = { "0,6": { bold: true } };
     useFlowStore.getState().loadRound(round);
-    useFlowStore.setState({ contacts: {} });
+    useFlowStore.setState({ contacts: {}, decisionRfdOpen: true, decisionRfdWidth: null });
 });
 
 describe("DecisionView", () => {
@@ -88,5 +88,36 @@ describe("DecisionView", () => {
         const rfd = screen.getByTestId("decision-rfd");
         expect(rfd.querySelector(".cm-editor")).not.toBeNull();
         expect(container.textContent).toContain("aff on the deficit");
+    });
+
+    it("closes the RFD panel and brings it back with its notes", async () => {
+        renderView();
+        expect(screen.queryByTestId("decision-rfd-show")).toBeNull();
+
+        await userEvent.click(screen.getByTestId("decision-rfd-close"));
+        expect(screen.queryByTestId("decision-rfd")).toBeNull();
+
+        await userEvent.click(screen.getByTestId("decision-rfd-show"));
+        expect(screen.getByTestId("decision-rfd")).toHaveTextContent("aff on the deficit");
+    });
+
+    it("resizes the RFD panel from its left edge and keeps the width", () => {
+        const { unmount } = renderView();
+        const rfd = screen.getByTestId("decision-rfd");
+        vi.spyOn(rfd, "getBoundingClientRect").mockReturnValue({ width: 300 } as DOMRect);
+        const handle = screen.getByRole("separator", { name: "Resize reason for decision" });
+
+        fireEvent.pointerDown(handle, { pointerId: 1, clientX: 700 });
+        fireEvent.pointerMove(handle, { pointerId: 1, clientX: 600 });
+        expect(rfd).toHaveStyle({ width: "400px" });
+        fireEvent.pointerMove(handle, { pointerId: 1, clientX: 900 });
+        expect(rfd).toHaveStyle({ width: "280px" });
+        fireEvent.pointerMove(handle, { pointerId: 1, clientX: 580 });
+        fireEvent.pointerUp(handle, { pointerId: 1, clientX: 580 });
+        expect(useFlowStore.getState().decisionRfdWidth).toBe(420);
+
+        unmount();
+        renderView();
+        expect(screen.getByTestId("decision-rfd")).toHaveStyle({ width: "420px" });
     });
 });

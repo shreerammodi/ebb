@@ -106,6 +106,10 @@ export interface FlowState {
     sidebarPosition: SidebarPosition;
     /** RFD drawer open/closed; persisted like sidebarCollapsed. */
     rfdOpen: boolean;
+    /** The decision view's RFD panel, which opens on its own rather than with the drawer. */
+    decisionRfdOpen: boolean;
+    /** That panel's width in px; null is the default share of the window. */
+    decisionRfdWidth: number | null;
     /** Vim keybindings in the RFD editor; persisted like sidebarCollapsed. */
     rfdVim: boolean;
     /**
@@ -316,6 +320,8 @@ export interface FlowActions {
     setSidebarWidth(width: number): void;
     setSidebarPosition(position: SidebarPosition): void;
     setRfdOpen(open: boolean): void;
+    setDecisionRfdOpen(open: boolean): void;
+    setDecisionRfdWidth(width: number): void;
     setWorkspaceView(view: WorkspaceView): void;
     /** Shows or hides one sheet's panel in the decision view. */
     setDecisionPanel(sheetId: string, shown: boolean): void;
@@ -404,6 +410,8 @@ interface DisplaySettings {
     sidebarWidth: number;
     sidebarPosition: SidebarPosition;
     rfdOpen: boolean;
+    decisionRfdOpen: boolean;
+    decisionRfdWidth: number | null;
     rfdVim: boolean;
     decisionSpeeches: number;
     insertPaste: boolean;
@@ -450,6 +458,15 @@ export function resolveSidebarWidth(value: unknown): number {
         : SIDEBAR_WIDTH_DEFAULT;
 }
 
+export const DECISION_RFD_WIDTH_MIN = 280;
+
+/** No upper bound here: the most a panel may take depends on the window drawing it. */
+export function resolveDecisionRfdWidth(value: unknown): number | null {
+    return typeof value === "number" && Number.isFinite(value)
+        ? Math.max(DECISION_RFD_WIDTH_MIN, Math.round(value))
+        : null;
+}
+
 /** Where the sheet list lives: the resizable column, or a ribbon along an edge. */
 export type SidebarPosition = "left" | "top" | "bottom";
 
@@ -466,6 +483,8 @@ function loadDisplaySettings(): DisplaySettings {
         sidebarWidth: SIDEBAR_WIDTH_DEFAULT,
         sidebarPosition: "left",
         rfdOpen: false,
+        decisionRfdOpen: true,
+        decisionRfdWidth: null,
         rfdVim: false,
         decisionSpeeches: DECISION_SPEECHES_DEFAULT,
         insertPaste: false,
@@ -504,6 +523,8 @@ function loadDisplaySettings(): DisplaySettings {
             sidebarWidth: resolveSidebarWidth(p.sidebarWidth),
             sidebarPosition: resolveSidebarPosition(p.sidebarPosition),
             rfdOpen: bool(p.rfdOpen, false),
+            decisionRfdOpen: bool(p.decisionRfdOpen, true),
+            decisionRfdWidth: resolveDecisionRfdWidth(p.decisionRfdWidth),
             rfdVim: bool(p.rfdVim, false),
             decisionSpeeches: resolveDecisionSpeeches(p.decisionSpeeches),
             insertPaste: bool(p.insertPaste, false),
@@ -553,6 +574,8 @@ function displaySettingsOf(s: FlowState): DisplaySettings {
         sidebarWidth: s.sidebarWidth,
         sidebarPosition: s.sidebarPosition,
         rfdOpen: s.rfdOpen,
+        decisionRfdOpen: s.decisionRfdOpen,
+        decisionRfdWidth: s.decisionRfdWidth,
         rfdVim: s.rfdVim,
         decisionSpeeches: s.decisionSpeeches,
         insertPaste: s.insertPaste,
@@ -663,6 +686,8 @@ export const useFlowStore = create<FlowStore>()((set, get) => ({
     sidebarWidth: initialDisplaySettings.sidebarWidth,
     sidebarPosition: initialDisplaySettings.sidebarPosition,
     rfdOpen: initialDisplaySettings.rfdOpen,
+    decisionRfdOpen: initialDisplaySettings.decisionRfdOpen,
+    decisionRfdWidth: initialDisplaySettings.decisionRfdWidth,
     rfdVim: initialDisplaySettings.rfdVim,
     decisionSpeeches: initialDisplaySettings.decisionSpeeches,
     workspaceView: "flow",
@@ -1108,6 +1133,9 @@ export const useFlowStore = create<FlowStore>()((set, get) => ({
         });
     },
     setRfdOpen: (open) => persistDisplay(set, get, { rfdOpen: open }),
+    setDecisionRfdOpen: (open) => persistDisplay(set, get, { decisionRfdOpen: open }),
+    setDecisionRfdWidth: (width) =>
+        persistDisplay(set, get, { decisionRfdWidth: resolveDecisionRfdWidth(width) }),
     setWorkspaceView(view) {
         set({ workspaceView: view });
     },

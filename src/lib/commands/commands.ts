@@ -651,7 +651,12 @@ export function executeCommand(id: CommandId): void {
             state.setInfoOpen(true);
             return;
         case "rfd.toggle":
-            state.setRfdOpen(!state.rfdOpen);
+            // Each view has its own RFD surface, and only one is on screen.
+            if (state.workspaceView === "decision") {
+                state.setDecisionRfdOpen(!state.decisionRfdOpen);
+            } else {
+                state.setRfdOpen(!state.rfdOpen);
+            }
             return;
         case "view.decision":
             showWorkspaceView(state.workspaceView === "decision" ? "flow" : "decision");

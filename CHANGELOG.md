@@ -14,9 +14,21 @@ format, and this project obeys [Semantic Versioning](https://semver.org/spec/v2.
   answered, such as "1AR #1" from the 2NR column, counting on from the
   nearest such marker above it in the same column. It follows the same
   template in Settings > Editor as Insert argument number.
+- **The reason for decision panel closes.** In the decision view, close it with
+  its X or Meta+J (Ctrl+J off Mac) and bring it back with the same chord or
+  the RFD button above the sheets. ebb remembers whether it was open.
+
+### Changed
+
+- **More setting descriptions are trimmed.** Default zoom and Bold cells no
+  longer carry a line that repeats the title, and Insert paste and Append mode
+  are worded more briefly.
 
 ### Fixed
 
+- **The reason for decision panel resizes from its whole left edge.** The
+  notes editor covered all of the handle but the part beside the header. The
+  width now also carries over between rounds.
 - **Dragging a selection of sheets moves it as one block.** Only the sheet
   under the pointer moved until the drag was released, and the number of
   sheets selected changed along the way.

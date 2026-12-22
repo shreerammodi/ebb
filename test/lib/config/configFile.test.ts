@@ -17,6 +17,8 @@ const sample: AppConfig = {
     sidebarWidth: 312,
     sidebarPosition: "top",
     rfdOpen: false,
+    decisionRfdOpen: false,
+    decisionRfdWidth: 480,
     rfdVim: true,
     decisionSpeeches: 3,
     insertPaste: true,
@@ -150,6 +152,13 @@ describe("toAppConfig validation", () => {
         expect(toAppConfig({ sidebar_width: 900 }).sidebarWidth).toBe(420);
         expect(toAppConfig({ sidebar_width: "wide" }).sidebarWidth).toBe(220);
         expect(toAppConfig({}).sidebarWidth).toBe(220);
+    });
+
+    it("keeps the decision RFD panel usable and defaults malformed values", () => {
+        expect(toAppConfig({ decision_rfd_width: 40 }).decisionRfdWidth).toBe(280);
+        expect(toAppConfig({ decision_rfd_width: "wide" }).decisionRfdWidth).toBeNull();
+        expect(toAppConfig({}).decisionRfdWidth).toBeNull();
+        expect(toAppConfig({}).decisionRfdOpen).toBe(true);
     });
 
     it("accepts a ribbon edge and falls back to the left column", () => {

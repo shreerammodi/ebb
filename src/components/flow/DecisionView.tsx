@@ -10,7 +10,7 @@
  */
 
 import { Plus, X } from "@phosphor-icons/react";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 
 import {
     Select,
@@ -28,7 +28,7 @@ import {
     decisionPanels,
     type DecisionPanel,
 } from "@/lib/rfd/decisionView";
-import { useFlowStore } from "@/lib/store/useFlowStore";
+import { DECISION_RFD_WIDTH_MIN as RFD_MIN_WIDTH, useFlowStore } from "@/lib/store/useFlowStore";
 import { cn } from "@/lib/utils";
 
 import RfdEditor, { RfdModeTabs, type RfdMode } from "./RfdEditor";
@@ -37,7 +37,9 @@ import RfdEditor, { RfdModeTabs, type RfdMode } from "./RfdEditor";
 const FLOW_COL_WIDTH = 200;
 const CX_COL_WIDTH = 170;
 
-const RFD_MIN_WIDTH = 280;
+const RFD_DEFAULT_WIDTH = "30%";
+/** The most of the window the RFD panel may take, leaving the sheets the rest. */
+const RFD_MAX_SHARE = 0.7;
 
 /** Ink for a sheet's title: the cross-ex sheet holds both sides, so it stays neutral. */
 function titleInk(sheet: FlowSheet): string {
@@ -200,6 +202,8 @@ function SpeechRange({ round }: { round: FlowRound }) {
 
 function Toolbar({ round, hidden }: { round: FlowRound; hidden: DecisionPanel[] }) {
     const setDecisionPanel = useFlowStore((s) => s.setDecisionPanel);
+    const rfdOpen = useFlowStore((s) => s.decisionRfdOpen);
+    const setDecisionRfdOpen = useFlowStore((s) => s.setDecisionRfdOpen);
 
     return (
         <div className="border-border flex flex-none flex-wrap items-center gap-1.5 border-b px-3 py-1.5">
@@ -225,54 +229,122 @@ function Toolbar({ round, hidden }: { round: FlowRound; hidden: DecisionPanel[] 
                     {sheet.title}
                 </button>
             ))}
+            {!rfdOpen && (
+                <Tip label="Show reason for decision" command="rfd.toggle">
+                    <button
+                        type="button"
+                        aria-label="Show reason for decision"
+                        data-testid="decision-rfd-show"
+                        onClick={() => setDecisionRfdOpen(true)}
+                        className="border-border text-foreground hover:bg-accent/50 ml-auto flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[12px] transition-colors focus-visible:outline-2"
+                    >
+                        <Plus className="size-3" />
+                        RFD
+                    </button>
+                </Tip>
+            )}
         </div>
     );
 }
 
 function RfdPanel() {
-    // Roughly a third of the window; dragging the left edge resizes.
-    const [width, setWidth] = useState(() =>
-        Math.max(RFD_MIN_WIDTH, Math.round(window.innerWidth * 0.3)),
-    );
+    const savedWidth = useFlowStore((s) => s.decisionRfdWidth);
+    const setSavedWidth = useFlowStore((s) => s.setDecisionRfdWidth);
+    const setDecisionRfdOpen = useFlowStore((s) => s.setDecisionRfdOpen);
+    const panel = useRef<HTMLElement>(null);
+    const resize = useRef<{ pointerId: number; originX: number; originWidth: number } | null>(null);
+    // The width under the pointer mid-drag; the store hears it once, on release.
+    const [dragWidth, setDragWidth] = useState<number | null>(null);
     // Transient per-mount, like the drawer's: the view always opens in edit mode.
     const [mode, setMode] = useState<RfdMode>("edit");
 
-    function startResize(e: React.PointerEvent) {
-        e.preventDefault();
-        const startX = e.clientX;
-        const startWidth = width;
-        const max = window.innerWidth * 0.7;
-        function onMove(ev: PointerEvent) {
-            // Dragging left (smaller clientX) grows the panel.
-            setWidth(Math.max(RFD_MIN_WIDTH, Math.min(max, startWidth + (startX - ev.clientX))));
-        }
-        function onUp() {
-            window.removeEventListener("pointermove", onMove);
-            window.removeEventListener("pointerup", onUp);
-        }
-        window.addEventListener("pointermove", onMove);
-        window.addEventListener("pointerup", onUp);
+    function clampWidth(width: number) {
+        const max = Math.max(RFD_MIN_WIDTH, window.innerWidth * RFD_MAX_SHARE);
+        return Math.round(Math.min(max, Math.max(RFD_MIN_WIDTH, width)));
+    }
+
+    function currentWidth() {
+        return panel.current?.getBoundingClientRect().width ?? RFD_MIN_WIDTH;
+    }
+
+    function handleResizeStart(event: PointerEvent<HTMLDivElement>) {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        event.currentTarget.setPointerCapture?.(event.pointerId);
+        resize.current = {
+            pointerId: event.pointerId,
+            originX: event.clientX,
+            originWidth: currentWidth(),
+        };
+    }
+
+    function handleResize(event: PointerEvent<HTMLDivElement>) {
+        const gesture = resize.current;
+        if (!gesture || gesture.pointerId !== event.pointerId) return;
+        // Dragging left (smaller clientX) grows the panel.
+        setDragWidth(clampWidth(gesture.originWidth + gesture.originX - event.clientX));
+    }
+
+    function handleResizeEnd(event: PointerEvent<HTMLDivElement>) {
+        const gesture = resize.current;
+        if (!gesture || gesture.pointerId !== event.pointerId) return;
+        resize.current = null;
+        event.currentTarget.releasePointerCapture?.(event.pointerId);
+        if (dragWidth !== null) setSavedWidth(dragWidth);
+        setDragWidth(null);
+    }
+
+    function handleResizeKey(event: KeyboardEvent<HTMLDivElement>) {
+        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+        event.preventDefault();
+        setSavedWidth(clampWidth(currentWidth() + (event.key === "ArrowLeft" ? 10 : -10)));
     }
 
     return (
         <section
+            ref={panel}
             aria-label="Reason for decision"
             data-testid="decision-rfd"
             className="border-border bg-card relative flex flex-none flex-col border-l"
-            style={{ width }}
+            style={{
+                width: dragWidth ?? savedWidth ?? RFD_DEFAULT_WIDTH,
+                minWidth: RFD_MIN_WIDTH,
+                // A width saved in a wide window still leaves the sheets room in a narrow one.
+                maxWidth: `${RFD_MAX_SHARE * 100}%`,
+            }}
         >
+            {/* Above the editor: CodeMirror positions itself, so it would
+                otherwise paint over the handle and take its pointer events. */}
             <div
                 role="separator"
                 aria-orientation="vertical"
                 aria-label="Resize reason for decision"
-                onPointerDown={startResize}
-                className="hover:bg-accent absolute inset-y-0 left-0 w-1 cursor-col-resize"
+                tabIndex={0}
+                onPointerDown={handleResizeStart}
+                onPointerMove={handleResize}
+                onPointerUp={handleResizeEnd}
+                onPointerCancel={handleResizeEnd}
+                onKeyDown={handleResizeKey}
+                className="hover:after:bg-border focus-visible:after:bg-ring absolute inset-y-0 -left-1 z-10 w-2 cursor-col-resize touch-none outline-none after:absolute after:inset-y-0 after:left-1/2 after:w-px after:bg-transparent after:transition-colors"
             />
             <div className="border-border flex h-9 flex-none items-center justify-between gap-2 border-b px-3.5">
-                <span className="text-foreground text-[12px] font-semibold tracking-wider uppercase">
+                <span className="text-foreground truncate text-[12px] font-semibold tracking-wider uppercase">
                     Reason for decision
                 </span>
-                <RfdModeTabs mode={mode} onChange={setMode} />
+                <div className="flex flex-none items-center gap-2">
+                    <RfdModeTabs mode={mode} onChange={setMode} />
+                    <Tip label="Close" command="rfd.toggle">
+                        <button
+                            type="button"
+                            aria-label="Close reason for decision"
+                            data-testid="decision-rfd-close"
+                            onClick={() => setDecisionRfdOpen(false)}
+                            className="text-muted-foreground hover:text-foreground rounded transition-colors focus-visible:outline-2"
+                        >
+                            <X className="size-4" />
+                        </button>
+                    </Tip>
+                </div>
             </div>
             <RfdEditor mode={mode} />
         </section>
@@ -283,6 +355,7 @@ export default function DecisionView() {
     const round = useFlowStore((s) => s.round);
     const overrides = useFlowStore((s) => s.decisionPanels);
     const count = useFlowStore((s) => s.decisionSpeeches);
+    const rfdOpen = useFlowStore((s) => s.decisionRfdOpen);
     const panels = useMemo(
         () => (round ? decisionPanels(round, overrides, count) : { shown: [], hidden: [] }),
         [round, overrides, count],
@@ -308,7 +381,7 @@ export default function DecisionView() {
                     </p>
                 )}
             </div>
-            <RfdPanel />
+            {rfdOpen && <RfdPanel />}
         </div>
     );
 }

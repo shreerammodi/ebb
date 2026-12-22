@@ -263,6 +263,18 @@ describe("UI commands", () => {
         expect(useFlowStore.getState().rfdOpen).toBe(false);
     });
 
+    it("rfd.toggle acts on the decision view's own panel while that is on screen", () => {
+        useFlowStore.getState().loadRound(makeFlowRound({}));
+        executeCommand("view.decision");
+
+        executeCommand("rfd.toggle");
+        expect(useFlowStore.getState().decisionRfdOpen).toBe(false);
+        expect(useFlowStore.getState().rfdOpen).toBe(false);
+
+        executeCommand("rfd.toggle");
+        expect(useFlowStore.getState().decisionRfdOpen).toBe(true);
+    });
+
     it("view.decision commits the cell being typed before the grid goes away", () => {
         useFlowStore.getState().loadRound(makeFlowRound({}));
         const order: string[] = [];

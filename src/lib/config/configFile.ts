@@ -21,6 +21,7 @@ import {
     type AppConfig,
     bool,
     resolveColor,
+    resolveDecisionRfdWidth,
     resolveDecisionSpeeches,
     resolveSidebarPosition,
     resolveSidebarWidth,
@@ -44,6 +45,10 @@ export interface ConfigFileShape {
     /** "left" for the resizable column, "top"/"bottom" for the ribbon. */
     sidebar_position: string;
     rfd_open: boolean;
+    /** Whether the decision view shows its RFD panel. */
+    decision_rfd_open: boolean;
+    /** That panel's width in px; null follows the window and drops the key. */
+    decision_rfd_width: number | null;
     rfd_vim: boolean;
     /** How many of the round's last speeches the decision view shows per sheet. */
     decision_speeches: number;
@@ -155,6 +160,8 @@ export function configFromState(s: AppConfig): ConfigFileShape {
         sidebar_width: s.sidebarWidth,
         sidebar_position: s.sidebarPosition,
         rfd_open: s.rfdOpen,
+        decision_rfd_open: s.decisionRfdOpen,
+        decision_rfd_width: s.decisionRfdWidth,
         rfd_vim: s.rfdVim,
         decision_speeches: s.decisionSpeeches,
         insert_paste: s.insertPaste,
@@ -223,6 +230,8 @@ export function toAppConfig(raw: unknown): AppConfig {
         sidebarWidth: resolveSidebarWidth(o.sidebar_width),
         sidebarPosition: resolveSidebarPosition(o.sidebar_position),
         rfdOpen: bool(o.rfd_open, false),
+        decisionRfdOpen: bool(o.decision_rfd_open, true),
+        decisionRfdWidth: resolveDecisionRfdWidth(o.decision_rfd_width),
         rfdVim: bool(o.rfd_vim, false),
         decisionSpeeches: resolveDecisionSpeeches(o.decision_speeches),
         insertPaste: bool(o.insert_paste, false),
