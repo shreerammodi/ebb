@@ -7,6 +7,8 @@
  * after a local edit, and the repair a `vector` message asks for.
  */
 
+import { fileBytes } from "@/lib/persistence/flowFile";
+
 import { compareStamps, ORIGIN_STAMP, type Stamp } from "./stamp";
 import type { CollabCell, CollabDoc, CollabSheet, Register } from "./types";
 
@@ -94,4 +96,63 @@ export function emptyVector(): Vector {
     const seen: Vector = Object.create(null);
     seen[""] = ORIGIN_STAMP;
     return seen;
+}
+
+/**
+ * The most one document message may weigh. The shell drops a connection whose
+ * line runs past 4 MiB (`MAX_LINE` in `collab.rs`), and half of that leaves
+ * room for the envelope and for one value of the largest size a message may
+ * carry.
+ */
+export const MAX_PART_BYTES = 2 * 1024 * 1024;
+
+/**
+ * A document as pieces that each fit on one line of the wire.
+ *
+ * Every piece is an ordinary delta, so merging them all, in any order, is the
+ * same as merging the whole. The registers go first: a build that reads only
+ * the first piece of a state still learns every sheet there is, and the
+ * session it opens next brings the cells. Weighed by `fileBytes`, which counts
+ * the indented form and so never under the line actually sent.
+ */
+export function splitDoc(doc: CollabDoc, maxBytes: number = MAX_PART_BYTES): CollabDoc[] {
+    const parts: CollabDoc[] = [];
+    let part: CollabDoc = { roundId: doc.roundId, round: {}, sheets: {} };
+    let used = 0;
+    parts.push(part);
+
+    /** Makes room for one entry, on a fresh piece when this one is full. */
+    function charge(key: string, value: unknown): void {
+        const cost = fileBytes(key) + fileBytes(value);
+        if (used > 0 && used + cost > maxBytes) {
+            part = { roundId: doc.roundId, round: {}, sheets: {} };
+            parts.push(part);
+            used = 0;
+        }
+        used += cost;
+    }
+
+    function sheetIn(id: string): CollabSheet {
+        return (part.sheets[id] ??= { id, fields: {}, deleted: null, cells: {} });
+    }
+
+    for (const [path, reg] of Object.entries(doc.round)) {
+        charge(path, reg);
+        part.round[path] = reg;
+    }
+    for (const [id, sheet] of Object.entries(doc.sheets)) {
+        charge(id, sheet.deleted);
+        sheetIn(id).deleted = sheet.deleted;
+        for (const [path, reg] of Object.entries(sheet.fields)) {
+            charge(path, reg);
+            sheetIn(id).fields[path] = reg;
+        }
+    }
+    for (const [id, sheet] of Object.entries(doc.sheets)) {
+        for (const [key, cell] of Object.entries(sheet.cells)) {
+            charge(key, cell);
+            sheetIn(id).cells[key] = cell;
+        }
+    }
+    return parts;
 }

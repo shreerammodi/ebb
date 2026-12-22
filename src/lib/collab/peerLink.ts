@@ -71,8 +71,14 @@ export type WireMessage =
      */
     | { type: "helloAck"; ok: true; name?: string; role?: Role }
     | { type: "helloAck"; ok: false; reason: string }
-    | { type: "state"; doc: CollabDoc }
-    | { type: "delta"; doc: CollabDoc }
+    /**
+     * The whole document. One too large for a line arrives in pieces: this
+     * message carries the first, and `rest` counts the deltas marked `part`
+     * that complete it. A build that knows neither field merges each as it
+     * lands, which comes to the same document.
+     */
+    | { type: "state"; doc: CollabDoc; rest?: number }
+    | { type: "delta"; doc: CollabDoc; part?: true }
     /** Per-actor highest stamp seen, so the far side can replay what was lost. */
     | { type: "vector"; seen: Record<string, Stamp> }
     /** The cell an editor is open on, which claims it. */
@@ -278,6 +284,7 @@ function isCell(value: unknown): boolean {
  */
 function isDocMessage(m: Record<string, unknown>): m is DocMessage {
     if (m.type !== "state" && m.type !== "delta") return false;
+    if (m.rest !== undefined && !isCount(m.rest)) return false;
     const doc = m.doc;
     if (!isRecord(doc) || typeof doc.roundId !== "string") return false;
     if (!isCleanMap(doc.round) || !isCleanMap(doc.sheets)) return false;

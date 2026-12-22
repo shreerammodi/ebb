@@ -1,9 +1,10 @@
 /**
  * Keeping one peer in step.
  *
- * Push, not poll: every committed change ships immediately, coalesced with a
- * short debounce so a typing burst becomes a few frames rather than a message
- * per keystroke. Nothing normal waits on a tick.
+ * Push, not poll: a committed change ships as soon as the edit that made it is
+ * done, and whatever lands in the next few frames is coalesced behind it, so a
+ * burst becomes a few messages rather than one per keystroke. Nothing normal
+ * waits on a tick.
  *
  * The periodic vector is repair and never the primary path. It states the
  * highest stamp seen per actor; the far side replies with everything above
@@ -19,14 +20,14 @@
  * does not do it.
  */
 
-import { deltaSince, emptyVector, isEmptyDelta, vectorOf, type Vector } from "./delta";
+import { deltaSince, emptyVector, isEmptyDelta, splitDoc, vectorOf, type Vector } from "./delta";
 import type { DroppedCell } from "./merge";
 import type { PeerConn, WireMessage } from "./peerLink";
 import { incomingDoc, outgoingDoc } from "./rfdSync";
 import { compareStamps } from "./stamp";
 import type { CollabDoc } from "./types";
 
-/** A typing burst becomes a few frames at this width. */
+/** The least time between two pushes, which is what a burst is coalesced over. */
 const COALESCE_MS = 30;
 /** Repair cadence. Long enough that it never competes with the push path. */
 const REPAIR_MS = 5_000;
@@ -76,6 +77,8 @@ export function attachSync(deps: SyncDeps): PeerSync {
      */
     let sent: Vector = emptyVector();
     let cancelPush: (() => void) | null = null;
+    /** Whether anything has changed since the last push. */
+    let dirty = false;
     let cancelRepair: (() => void) | null = null;
     let stopped = false;
 
@@ -91,8 +94,23 @@ export function attachSync(deps: SyncDeps): PeerSync {
         if (stopped) return;
         const delta = deltaSince(deps.doc(), seen);
         if (isEmptyDelta(delta)) return;
-        deps.conn.send({ type: "delta", doc: outgoingDoc(delta, deps.endpointId) });
+        for (const doc of splitDoc(outgoingDoc(delta, deps.endpointId))) {
+            deps.conn.send({ type: "delta", doc });
+        }
         raiseSent(delta);
+    }
+
+    /**
+     * Ships what has changed, then holds the next push back for a coalesce
+     * window. A window nothing changed in ends the run, so an idle link costs
+     * no timer.
+     */
+    function push(): void {
+        cancelPush = null;
+        if (stopped || !dirty) return;
+        dirty = false;
+        sendDelta(sent);
+        cancelPush = schedule(push, COALESCE_MS);
     }
 
     function armRepair(): void {
@@ -106,17 +124,24 @@ export function attachSync(deps: SyncDeps): PeerSync {
 
     const sync: PeerSync = {
         notifyLocalChange() {
-            if (stopped || cancelPush) return;
-            cancelPush = schedule(() => {
-                cancelPush = null;
-                sendDelta(sent);
-            }, COALESCE_MS);
+            if (stopped) return;
+            dirty = true;
+            // After the running task and never inside it: one paste is many
+            // ops, and pushing on the first would show the far side a paste
+            // half done.
+            if (!cancelPush) cancelPush = schedule(push, 0);
         },
 
         sendState() {
             if (stopped) return;
             const doc = deps.doc();
-            deps.conn.send({ type: "state", doc: outgoingDoc(doc, deps.endpointId) });
+            const [first, ...rest] = splitDoc(outgoingDoc(doc, deps.endpointId));
+            deps.conn.send({
+                type: "state",
+                doc: first,
+                ...(rest.length > 0 ? { rest: rest.length } : {}),
+            });
+            for (const part of rest) deps.conn.send({ type: "delta", doc: part, part: true });
             raiseSent(doc);
         },
 

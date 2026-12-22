@@ -137,7 +137,10 @@ export async function joinRound(deps: JoinDeps): Promise<JoinResult | null> {
             link.dial(host.endpointId, ticket?.relayUrl ?? null),
         ]);
 
-        const raw = await new Promise<CollabDoc>((resolve, reject) => {
+        const parts = await new Promise<CollabDoc[]>((resolve, reject) => {
+            const held: CollabDoc[] = [];
+            /** Pieces the round comes in, once the state has said. */
+            let whole = Infinity;
             conn.onMessage((msg: WireMessage) => {
                 if (msg.type === "helloAck" && !msg.ok) {
                     reject(new Error(msg.reason));
@@ -148,7 +151,18 @@ export async function joinRound(deps: JoinDeps): Promise<JoinResult | null> {
                 // a different one is offering a round this side was not invited
                 // to, and taking it would write this peer into that round's
                 // record and clobber the open round's own.
-                if (msg.type === "state" && msg.doc.roundId === host.roundId) resolve(msg.doc);
+                //
+                // A large round comes as a state and the pieces that complete
+                // it. Held until all are here: the file below is written from
+                // them, and a file short of the round's cells would read as a
+                // flow that lost them. Counted, so the order they land in does
+                // not matter.
+                if (msg.type !== "state" && msg.type !== "delta") return;
+                if (msg.doc.roundId !== host.roundId) return;
+                if (msg.type === "delta" && !msg.part) return;
+                if (msg.type === "state") whole = 1 + (msg.rest ?? 0);
+                held.push(msg.doc);
+                if (held.length >= whole) resolve(held);
             });
             conn.onClose(() => reject(new Error("The host hung up")));
             conn.send(
@@ -164,15 +178,18 @@ export async function joinRound(deps: JoinDeps): Promise<JoinResult | null> {
             );
         });
 
-        // The same rule every later message goes through: the host's own
-        // reasoning is theirs, and a note this install left with them on an
-        // earlier round is not a partner's.
-        const raised = incomingDoc(raw, endpointId, host.endpointId);
+        // `incomingDoc` is the rule every later message goes through: the
+        // host's own reasoning is theirs, and a note this install left with
+        // them on an earlier round is not a partner's.
+        //
         // A join is the one document path that skips `merge`, which is where the
         // growth ceilings and the rank check live. The host chooses every byte
         // of a guest's first document, so it goes through the same gate as the
         // second one rather than straight into the sidecar.
-        const { doc } = merge({ roundId: raised.roundId, round: {}, sheets: {} }, raised);
+        const doc = parts.reduce<CollabDoc>(
+            (whole, part) => merge(whole, incomingDoc(part, endpointId, host.endpointId)).doc,
+            { roundId: host.roundId, round: {}, sheets: {} },
+        );
         const io = deps.fs ?? (await getFlowFs());
         const existing = await findExisting(io, doc.roundId);
 

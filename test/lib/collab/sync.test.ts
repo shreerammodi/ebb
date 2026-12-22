@@ -147,6 +147,43 @@ describe("pushing local changes", () => {
     });
 });
 
+describe("when a push goes out", () => {
+    it("ships a lone edit as soon as it is done, without a window to wait out", () => {
+        const s = setup();
+        edit("one");
+        s.sync.notifyLocalChange();
+        s.clock.advance(0);
+        expect(s.sent.filter((m) => m.type === "delta")).toHaveLength(1);
+    });
+
+    it("holds the edits behind it for the window, then ships them as one", () => {
+        const s = setup();
+        edit("one");
+        s.sync.notifyLocalChange();
+        s.clock.advance(0);
+        for (const text of ["two", "three", "four"]) {
+            edit(text);
+            s.sync.notifyLocalChange();
+            s.clock.advance(5);
+        }
+        expect(s.sent.filter((m) => m.type === "delta")).toHaveLength(1);
+        s.clock.advance(30);
+        const deltas = s.sent.filter((m) => m.type === "delta");
+        expect(deltas).toHaveLength(2);
+        expect(JSON.stringify(deltas[1])).toContain("four");
+    });
+
+    it("keeps no push timer once nothing is changing", () => {
+        const s = setup();
+        const idle = s.clock.pendingCount;
+        edit("one");
+        s.sync.notifyLocalChange();
+        s.clock.advance(0);
+        s.clock.advance(30);
+        expect(s.clock.pendingCount).toBe(idle);
+    });
+});
+
 describe("receiving", () => {
     it("applies an inbound delta", () => {
         const s = setup();
@@ -245,6 +282,29 @@ describe("sendState", () => {
         const state = s.sent.find((m) => m.type === "state");
         if (!state || state.type !== "state") throw new Error("expected a state");
         expect(Object.keys(state.doc.sheets[sheetId].cells)).toHaveLength(4);
+    });
+
+    // The shell hangs up on a line past 4 MiB, so a round sent whole past that
+    // size is a round nobody can join.
+    it("sends a round too large for one line in pieces that each fit", () => {
+        const flow = round.sheets.find((s) => s.id === sheetId)!;
+        flow.data = Array.from({ length: 1_500 }, () => Array(8).fill("x".repeat(400)));
+        doc = seedDoc(round);
+        const s = setup();
+        s.sync.sendState();
+
+        const [state, ...rest] = s.sent;
+        if (state.type !== "state") throw new Error("expected a state");
+        expect(rest.length).toBeGreaterThan(0);
+        expect(state.rest).toBe(rest.length);
+        let held = merge({ roundId: round.id, round: {}, sheets: {} }, state.doc).doc;
+        for (const msg of rest) {
+            if (msg.type !== "delta") throw new Error("expected a delta");
+            expect(msg.part).toBe(true);
+            held = merge(held, msg.doc).doc;
+        }
+        for (const msg of s.sent) expect(JSON.stringify(msg).length).toBeLessThan(4 * 1024 * 1024);
+        expect(Object.keys(held.sheets[sheetId].cells)).toHaveLength(12_000);
     });
 
     it("does not then resend the same document as a delta", () => {

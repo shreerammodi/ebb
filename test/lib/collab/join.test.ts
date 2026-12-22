@@ -113,6 +113,24 @@ describe("joinRound", () => {
         expect(written!.text).toContain("perm");
     });
 
+    it("waits for every piece of a round too large for one message", async () => {
+        const flow = shared.sheets.find((s) => s.kind !== "cx")!;
+        flow.data = Array.from({ length: 1_500 }, (_, r) => [
+            `line ${r} ${"x".repeat(3_000)}`,
+            "answer",
+        ]);
+        const ticket = await hostWithTicket();
+        const result = await joinRound({
+            ticket,
+            createLink: net.create("sam"),
+            appVersion: "0.11.0",
+            fs,
+        });
+        const written = parseFlowFile((await fs.readFlow(result!.path))!.text);
+        const got = written.sheets.find((s) => s.id === flow.id)!;
+        expect(got.data).toEqual(flow.data);
+    });
+
     // The switch that keeps ebb off the network between rounds does not speak
     // to a round the debater just asked for: without this mark the file opens
     // and never connects to the host that handed it over.
