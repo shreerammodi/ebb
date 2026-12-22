@@ -414,7 +414,6 @@ export default function SettingsPanel() {
                                 />
                                 <SettingRow
                                     title="Default zoom"
-                                    description="Zoom level the flow grid opens at."
                                     control={
                                         <div className="flex items-center gap-1">
                                             <Input
@@ -499,7 +498,6 @@ export default function SettingsPanel() {
                                 />
                                 <SettingRow
                                     title="Bold cells"
-                                    description="Visually bolds all cells."
                                     control={
                                         <Switch
                                             checked={boldCells}
@@ -621,7 +619,7 @@ export default function SettingsPanel() {
                             <div className="flex flex-col">
                                 <SettingRow
                                     title="Insert paste"
-                                    description="With insert paste on, pasted cells push the cells already in those columns down instead of writing over them."
+                                    description="When on, pasted cells push the cells already in those columns down instead of writing over them."
                                     control={
                                         <Switch
                                             checked={insertPaste}
@@ -633,7 +631,7 @@ export default function SettingsPanel() {
                                 />
                                 <SettingRow
                                     title="Append mode"
-                                    description="With append mode on, typing on a cell that already has text adds to the end of it instead of deleting existing content."
+                                    description="When on, typing on a cell that already has text adds to the end of it instead of deleting existing content."
                                     control={
                                         <Switch
                                             checked={appendEdit}
