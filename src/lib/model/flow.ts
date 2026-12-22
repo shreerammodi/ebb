@@ -218,25 +218,22 @@ export function moveSheetRange(
     return [...rest.slice(0, at), ...block, ...rest.slice(at)];
 }
 
+/** Stands in for the whole selected block in a list of draggable slots. */
+export const SHEET_BLOCK = "sheet-block";
+
 /**
- * The ordering with the selected block landed where the grabbed row did.
- *
- * Motion drags the one row under the pointer and hands back an array with only
- * that row moved, so the rest of the block has to follow it: the block goes
- * back at the grabbed row's slot, counting only the rows that are not part of
- * it, and the sheets it passed over close up behind it. Its internal order
- * comes from `selectedIds`, since the array motion hands back has the grabbed
- * row torn out of the block and dropped somewhere else in it.
+ * The ordering as draggable slots: one per sheet, except that the selected
+ * block is a single `SHEET_BLOCK` where its first sheet sits.
  */
-export function dropSheetRange(
-    orderedIds: readonly string[],
-    selectedIds: readonly string[],
-    grabbedId: string,
-): string[] {
-    const selected = new Set(selectedIds);
-    const landing = orderedIds.indexOf(grabbedId);
-    const rest = orderedIds.filter((id) => !selected.has(id));
-    const block = selectedIds.filter((id) => orderedIds.includes(id));
-    const at = orderedIds.slice(0, landing).filter((id) => !selected.has(id)).length;
-    return [...rest.slice(0, at), ...block, ...rest.slice(at)];
+export function sheetSlots(orderedIds: readonly string[], blockIds: readonly string[]): string[] {
+    const block = new Set(blockIds);
+    return orderedIds.flatMap((id) => {
+        if (!block.has(id)) return [id];
+        return id === blockIds[0] ? [SHEET_BLOCK] : [];
+    });
+}
+
+/** The inverse of `sheetSlots`: the sheet ordering a list of slots stands for. */
+export function fillSheetSlots(slots: readonly string[], blockIds: readonly string[]): string[] {
+    return slots.flatMap((slot) => (slot === SHEET_BLOCK ? blockIds : [slot]));
 }

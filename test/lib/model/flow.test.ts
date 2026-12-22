@@ -3,14 +3,16 @@ import { describe, expect, it } from "vitest";
 import { EVENTS } from "@/lib/format/events";
 import {
     compareSheets,
-    dropSheetRange,
+    fillSheetSlots,
     firstFlowSheetId,
     makeCxFlowSheet,
     makeFlowRound,
     makeFlowSheet,
     moveSheetRange,
     normalizeFlow,
+    SHEET_BLOCK,
     sheetRangeIds,
+    sheetSlots,
     sortedSheets,
     type FlowRound,
 } from "@/lib/model/flow";
@@ -182,26 +184,15 @@ describe("sheet ranges", () => {
         expect(moveSheetRange(ids, ["e"], -1)).toEqual(["a", "b", "c", "e", "d"]);
     });
 
-    it("lands the whole block where the grabbed row went", () => {
-        // Motion moved "d" to the front; "c" follows it and a, b close up.
-        expect(dropSheetRange(["d", "a", "b", "c", "e"], ["c", "d"], "d")).toEqual([
-            "c",
-            "d",
-            "a",
-            "b",
-            "e",
-        ]);
-        // And to the back.
-        expect(dropSheetRange(["a", "c", "d", "e", "b"], ["b", "c"], "b")).toEqual([
-            "a",
-            "d",
-            "e",
-            "b",
-            "c",
-        ]);
+    it("folds the selected block into one slot and leaves the rest alone", () => {
+        expect(sheetSlots(["a", "b", "c", "d"], ["b", "c"])).toEqual(["a", SHEET_BLOCK, "d"]);
+        expect(sheetSlots(["a", "b"], [])).toEqual(["a", "b"]);
     });
 
-    it("leaves a block dropped where it already sat alone", () => {
-        expect(dropSheetRange(ids, ["b", "c"], "b")).toEqual(ids);
+    it("keeps the block contiguous and in order wherever its slot goes", () => {
+        const block = ["b", "c"];
+        expect(fillSheetSlots([SHEET_BLOCK, "a", "d"], block)).toEqual(["b", "c", "a", "d"]);
+        expect(fillSheetSlots(["a", "d", SHEET_BLOCK], block)).toEqual(["a", "d", "b", "c"]);
+        expect(fillSheetSlots(sheetSlots(ids, block), block)).toEqual(ids);
     });
 });

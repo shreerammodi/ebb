@@ -8,12 +8,13 @@ import { toast } from "sonner";
 import InviteChip from "@/components/collab/InviteChip";
 import SessionChip from "@/components/collab/SessionChip";
 import ShareButton from "@/components/collab/ShareButton";
+import { useSheetRange } from "@/components/flow/useSheetRange";
 import { loadFeatures } from "@/components/MotionRoot";
 import { Button } from "@/components/ui/button";
 import { Tip } from "@/components/ui/tooltip";
 import { sideLabels } from "@/lib/format/events";
 import { focusActiveHot } from "@/lib/grid/hotInstance";
-import { compareSheets, dropSheetRange, sheetRangeIds, type FlowSheet } from "@/lib/model/flow";
+import { SHEET_BLOCK, type FlowSheet } from "@/lib/model/flow";
 import { focusedSheetId, useFlowStore } from "@/lib/store/useFlowStore";
 import { cn } from "@/lib/utils";
 
@@ -38,35 +39,45 @@ export default function SheetRibbon({ position }: { position: "top" | "bottom" }
     // Highlight follows the focused pane's sheet, so in split view the marker
     // tracks Tab 1/Tab 2 focus rather than always sitting on pane 1.
     const focusedId = useFlowStore((s) => focusedSheetId(s));
-    const setActiveSheet = useFlowStore((s) => s.setActiveSheet);
     const renamingSheetId = useFlowStore((s) => s.renamingSheetId);
     const setRenamingSheet = useFlowStore((s) => s.setRenamingSheet);
     const setSidebarCollapsed = useFlowStore((s) => s.setSidebarCollapsed);
     const removeSheet = useFlowStore((s) => s.removeSheet);
     const restoreSheet = useFlowStore((s) => s.restoreSheet);
-    const reorderSheets = useFlowStore((s) => s.reorderSheets);
     const renameSheet = useFlowStore((s) => s.renameSheet);
-    const sheetRange = useFlowStore((s) => s.sheetRange);
-    const setSheetRange = useFlowStore((s) => s.setSheetRange);
     const addSheets = useFlowStore((s) => s.addSheets);
-    // The drag in flight: the tab the pointer picked up, the block that came
-    // with it, and the ordering motion last proposed. A ref, not state - the
-    // gesture reads what it wrote and nothing renders on it.
-    const drag = useRef<{ id: string; block: string[]; landing: string[] } | null>(null);
+    const {
+        flowSheets,
+        selectedIds,
+        block,
+        slots,
+        listRef,
+        selectSheet,
+        handleGrabOutside,
+        handleReorder,
+    } = useSheetRange();
+    const stripRef = useRef<HTMLDivElement>(null);
     // Bulk count: empty (or junk) means one sheet, so the buttons stay single-add
     // by default and only fan out when the user types a number.
     const [bulkCount, setBulkCount] = useState("");
 
+    // A sheet added or selected off the end of a long round scrolls itself
+    // into view; in a single pane the tab is the only title the layout has.
+    // Keyed on the sheet rather than the tab's mount, so painting a range does
+    // not pull the row back to the active tab.
+    useEffect(() => {
+        stripRef.current?.querySelector('[aria-current="true"]')?.scrollIntoView({
+            behavior: "smooth",
+            block: "nearest",
+            inline: "nearest",
+        });
+    }, [focusedId]);
+
     if (sheets.length === 0) return null;
 
     const cxSheet = sheets.find((s) => s.kind === "cx") ?? null;
-    const flowSheets = sheets.filter((s) => s.kind !== "cx").sort(compareSheets);
-    // Derived every render rather than stored: a sheet deleted out from under
-    // a range resolves to no selection instead of a stale id in a list.
-    const selectedIds = sheetRange
-        ? sheetRangeIds(flowSheets, sheetRange.anchor, sheetRange.head)
-        : [];
     const selected = new Set(selectedIds);
+    const sheetById = new Map(flowSheets.map((s) => [s.id, s]));
 
     function addGroup(group: "aff" | "neg") {
         const n = Math.max(1, Math.floor(Number(bulkCount)) || 1);
@@ -84,53 +95,32 @@ export default function SheetRibbon({ position }: { position: "top" | "bottom" }
         });
     }
 
-    /**
-     * A plain click moves the cursor, which collapses the range. A shifted one
-     * only paints: extending across nine sheets must fire no sheet switch, or
-     * the grid scrolls away from the speech being flowed.
-     */
-    function selectSheet(sheetId: string, extend: boolean) {
-        if (!extend) {
-            setActiveSheet(sheetId);
-            return;
-        }
-        const anchor = sheetRange?.anchor ?? focusedId;
-        if (anchor == null) return;
-        setSheetRange({ anchor, head: sheetId });
-    }
-
-    /** Records the tab the pointer picked up, and the block that comes with it. */
-    function handleGrab(sheetId: string) {
-        const block = selected.has(sheetId) && selectedIds.length > 1 ? selectedIds : [];
-        drag.current = { id: sheetId, block, landing: [] };
-    }
-
-    /**
-     * Motion proposes a new horizontal order on every frame. Every proposal is
-     * committed as it comes, which is the contract Reorder.Group is built on.
-     * The block the pointer picked up gathers at the grabbed tab on release.
-     */
-    function handleReorder(nextIds: string[]) {
-        const gesture = drag.current;
-        if (gesture) gesture.landing = nextIds;
-        // A drag that began outside the range ends it; one that began inside
-        // keeps it, so the block it named still has two edges to gather on.
-        if (sheetRange && !gesture?.block.length) setSheetRange(null);
-        reorderSheets(nextIds);
-    }
-
-    /** Lands a dragged block where its grabbed tab was released. */
-    function handleDrop() {
-        const gesture = drag.current;
-        drag.current = null;
-        if (!gesture || gesture.block.length === 0 || gesture.landing.length === 0) return;
-        reorderSheets(dropSheetRange(gesture.landing, gesture.block, gesture.id));
-    }
-
     function commitRename(sheetId: string, title: string) {
         renameSheet(sheetId, title);
         setRenamingSheet(null);
         focusActiveHot();
+    }
+
+    function renderTab(sheetId: string, inBlock: boolean) {
+        const sheet = sheetById.get(sheetId);
+        if (!sheet) return null;
+        const Tab = inBlock ? SheetChip : SheetTab;
+        return (
+            <Tab
+                key={sheet.id}
+                sheet={sheet}
+                side={sheet.group}
+                active={sheet.id === focusedId}
+                selected={selected.has(sheet.id)}
+                isRenaming={sheet.id === renamingSheetId}
+                onSelect={(extend) => selectSheet(sheet.id, extend)}
+                onGrab={handleGrabOutside}
+                onStartRename={() => setRenamingSheet(sheet.id)}
+                onCommit={(title) => commitRename(sheet.id, title)}
+                onCancel={() => setRenamingSheet(null)}
+                onDelete={() => deleteSheet(sheet.id)}
+            />
+        );
     }
 
     return (
@@ -177,7 +167,10 @@ export default function SheetRibbon({ position }: { position: "top" | "bottom" }
 
                 <span aria-hidden className="bg-border mx-0.5 h-4 w-px shrink-0" />
 
-                <div className="flex min-w-0 flex-1 [scrollbar-width:none] items-center gap-0.5 overflow-x-auto [&::-webkit-scrollbar]:hidden">
+                <div
+                    ref={stripRef}
+                    className="flex min-w-0 flex-1 [scrollbar-width:none] items-center gap-0.5 overflow-x-auto [&::-webkit-scrollbar]:hidden"
+                >
                     {cxSheet && (
                         <SheetChip
                             sheet={cxSheet}
@@ -194,28 +187,31 @@ export default function SheetRibbon({ position }: { position: "top" | "bottom" }
                     <LazyMotion features={loadFeatures}>
                         <Reorder.Group
                             as="div"
+                            ref={listRef}
                             axis="x"
-                            values={flowSheets.map((s) => s.id)}
+                            values={slots}
                             onReorder={handleReorder}
                             className="flex items-center gap-0.5"
                         >
-                            {flowSheets.map((sheet) => (
-                                <SheetTab
-                                    key={sheet.id}
-                                    sheet={sheet}
-                                    side={sheet.group}
-                                    active={sheet.id === focusedId}
-                                    selected={selected.has(sheet.id)}
-                                    isRenaming={sheet.id === renamingSheetId}
-                                    onSelect={(extend) => selectSheet(sheet.id, extend)}
-                                    onGrab={() => handleGrab(sheet.id)}
-                                    onDrop={handleDrop}
-                                    onStartRename={() => setRenamingSheet(sheet.id)}
-                                    onCommit={(title) => commitRename(sheet.id, title)}
-                                    onCancel={() => setRenamingSheet(null)}
-                                    onDelete={() => deleteSheet(sheet.id)}
-                                />
-                            ))}
+                            {slots.map((slot) =>
+                                slot === SHEET_BLOCK ? (
+                                    // Position only: growing the range resizes
+                                    // the block, and animating its size would
+                                    // stretch the titles inside it.
+                                    <Reorder.Item
+                                        key={slot}
+                                        as="div"
+                                        value={slot}
+                                        layout="position"
+                                        className="flex shrink-0 items-center gap-0.5"
+                                        data-testid="sheet-block"
+                                    >
+                                        {block.map((id) => renderTab(id, true))}
+                                    </Reorder.Item>
+                                ) : (
+                                    renderTab(slot, false)
+                                ),
+                            )}
                         </Reorder.Group>
                     </LazyMotion>
                 </div>
@@ -254,7 +250,6 @@ function SheetTab(props: ChipProps) {
             as="div"
             value={props.sheet.id}
             onDragStart={props.onGrab}
-            onDragEnd={props.onDrop}
             className="flex shrink-0 items-center"
         >
             <SheetChip {...props} />
@@ -271,8 +266,8 @@ interface ChipProps {
     isRenaming: boolean;
     /** `extend` is the click's shift state: paint the range, do not move focus. */
     onSelect: (extend: boolean) => void;
+    /** The pointer picked up this tab on its own. */
     onGrab?: () => void;
-    onDrop?: () => void;
     onStartRename: () => void;
     onCommit: (title: string) => void;
     onCancel: () => void;
@@ -293,7 +288,6 @@ function SheetChip({
     onDelete,
 }: ChipProps) {
     const [value, setValue] = useState(sheet.title);
-    const chipRef = useRef<HTMLButtonElement>(null);
     const titleRef = useRef<HTMLSpanElement>(null);
     const [titleTruncated, setTitleTruncated] = useState(false);
 
@@ -305,18 +299,6 @@ function SheetChip({
     // Where the pointer went down, so a click that merely ends a drag can be
     // told from one that asks for a sheet.
     const pressedAt = useRef<{ x: number; y: number } | null>(null);
-
-    // A sheet added or selected off the end of a long round scrolls itself
-    // into view; in a single pane the tab is the only title the layout has.
-    useEffect(() => {
-        if (active) {
-            chipRef.current?.scrollIntoView({
-                behavior: "smooth",
-                block: "nearest",
-                inline: "nearest",
-            });
-        }
-    }, [active]);
 
     function press(event: PointerEvent<HTMLButtonElement>) {
         pressedAt.current = { x: event.clientX, y: event.clientY };
@@ -364,12 +346,12 @@ function SheetChip({
     return (
         <div className="group relative flex shrink-0 items-center">
             <button
-                ref={chipRef}
                 type="button"
                 onPointerDown={press}
                 onClick={click}
                 onDoubleClick={onStartRename}
                 aria-current={active ? "true" : undefined}
+                data-sheet-id={sheet.id}
                 data-testid={`sheet-${sheet.id}`}
                 data-selected={selected ? "true" : undefined}
                 className={cn(

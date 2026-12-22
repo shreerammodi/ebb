@@ -8,12 +8,13 @@ import { toast } from "sonner";
 import InviteChip from "@/components/collab/InviteChip";
 import SessionChip from "@/components/collab/SessionChip";
 import ShareButton from "@/components/collab/ShareButton";
+import { useSheetRange } from "@/components/flow/useSheetRange";
 import { loadFeatures } from "@/components/MotionRoot";
 import { Button } from "@/components/ui/button";
 import { Tip } from "@/components/ui/tooltip";
 import { sideLabels } from "@/lib/format/events";
 import { focusActiveHot } from "@/lib/grid/hotInstance";
-import { compareSheets, dropSheetRange, sheetRangeIds, type FlowSheet } from "@/lib/model/flow";
+import { SHEET_BLOCK, type FlowSheet } from "@/lib/model/flow";
 import {
     focusedSheetId,
     resolveSidebarWidth,
@@ -44,14 +45,17 @@ export default function Sidebar() {
     const setSidebarCollapsed = useFlowStore((s) => s.setSidebarCollapsed);
     const sidebarWidth = useFlowStore((s) => s.sidebarWidth);
     const setSidebarWidth = useFlowStore((s) => s.setSidebarWidth);
-    const reorderSheets = useFlowStore((s) => s.reorderSheets);
-    const sheetRange = useFlowStore((s) => s.sheetRange);
-    const setSheetRange = useFlowStore((s) => s.setSheetRange);
     const addSheets = useFlowStore((s) => s.addSheets);
-    // The drag in flight: the row the pointer picked up, the block that came
-    // with it, and the ordering motion last proposed. A ref, not state - the
-    // gesture reads what it wrote and nothing renders on it.
-    const drag = useRef<{ id: string; block: string[]; landing: string[] } | null>(null);
+    const {
+        flowSheets,
+        selectedIds,
+        block,
+        slots,
+        listRef,
+        selectSheet,
+        handleGrabOutside,
+        handleReorder,
+    } = useSheetRange();
     const nav = useRef<HTMLElement>(null);
     const resize = useRef<{
         pointerId: number;
@@ -168,58 +172,26 @@ export default function Sidebar() {
         );
     }
 
-    const flowSheets = sheets.filter((s) => s.kind !== "cx").sort(compareSheets);
-    // Derived every render rather than stored: a sheet deleted out from under
-    // a range resolves to no selection instead of a stale id in a list.
-    const selectedIds = sheetRange
-        ? sheetRangeIds(flowSheets, sheetRange.anchor, sheetRange.head)
-        : [];
     const selected = new Set(selectedIds);
+    const sheetById = new Map(flowSheets.map((s) => [s.id, s]));
 
-    /**
-     * A plain click moves the cursor, which collapses the range. A shifted one
-     * only paints: extending across nine sheets must fire no sheet switch, or
-     * the grid scrolls away from the speech being flowed.
-     */
-    function selectSheet(sheetId: string, extend: boolean) {
-        if (!extend) {
-            setActiveSheet(sheetId);
-            return;
-        }
-        const anchor = sheetRange?.anchor ?? focusedId;
-        if (anchor == null) return;
-        setSheetRange({ anchor, head: sheetId });
-    }
-
-    /** Records the row the pointer picked up, and the block that comes with it. */
-    function handleGrab(sheetId: string) {
-        const block = selected.has(sheetId) && selectedIds.length > 1 ? selectedIds : [];
-        drag.current = { id: sheetId, block, landing: [] };
-    }
-
-    /**
-     * Motion drags the single row under the pointer and proposes an ordering
-     * for it on every frame. Every proposal is committed as it comes, which is
-     * the contract Reorder.Group is built on - a remapped ordering handed back
-     * here is not the one motion asked for, and its internal order fights the
-     * difference for the rest of the gesture. The block the pointer picked up
-     * gathers at the grabbed row on release instead.
-     */
-    function handleReorder(nextIds: string[]) {
-        const gesture = drag.current;
-        if (gesture) gesture.landing = nextIds;
-        // A drag that began outside the range ends it; one that began inside
-        // keeps it, so the block it named still has two edges to gather on.
-        if (sheetRange && !gesture?.block.length) setSheetRange(null);
-        reorderSheets(nextIds);
-    }
-
-    /** Lands a dragged block where its grabbed row was released. */
-    function handleDrop() {
-        const gesture = drag.current;
-        drag.current = null;
-        if (!gesture || gesture.block.length === 0 || gesture.landing.length === 0) return;
-        reorderSheets(dropSheetRange(gesture.landing, gesture.block, gesture.id));
+    function renderRow(sheetId: string, inBlock: boolean) {
+        const sheet = sheetById.get(sheetId);
+        if (!sheet) return null;
+        return (
+            <SheetRow
+                key={sheet.id}
+                sheet={sheet}
+                active={sheet.id === focusedId}
+                selected={selected.has(sheet.id)}
+                inBlock={inBlock}
+                onSelect={(extend) => selectSheet(sheet.id, extend)}
+                onGrab={handleGrabOutside}
+                isRenaming={sheet.id === renamingSheetId}
+                onStartRename={() => setRenamingSheet(sheet.id)}
+                onDelete={() => deleteSheet(sheet.id)}
+            />
+        );
     }
 
     return (
@@ -334,24 +306,30 @@ export default function Sidebar() {
                     <LazyMotion features={loadFeatures}>
                         <Reorder.Group
                             as="div"
+                            ref={listRef}
                             axis="y"
-                            values={flowSheets.map((s) => s.id)}
+                            values={slots}
                             onReorder={handleReorder}
                         >
-                            {flowSheets.map((sheet) => (
-                                <SheetRow
-                                    key={sheet.id}
-                                    sheet={sheet}
-                                    active={sheet.id === focusedId}
-                                    selected={selected.has(sheet.id)}
-                                    onSelect={(extend) => selectSheet(sheet.id, extend)}
-                                    onGrab={() => handleGrab(sheet.id)}
-                                    onDrop={handleDrop}
-                                    isRenaming={sheet.id === renamingSheetId}
-                                    onStartRename={() => setRenamingSheet(sheet.id)}
-                                    onDelete={() => deleteSheet(sheet.id)}
-                                />
-                            ))}
+                            {slots.map((slot) =>
+                                slot === SHEET_BLOCK ? (
+                                    // Position only: growing the range resizes
+                                    // the block, and animating its size would
+                                    // stretch the titles inside it.
+                                    <Reorder.Item
+                                        key={slot}
+                                        as="div"
+                                        value={slot}
+                                        layout="position"
+                                        className="relative"
+                                        data-testid="sheet-block"
+                                    >
+                                        {block.map((id) => renderRow(id, true))}
+                                    </Reorder.Item>
+                                ) : (
+                                    renderRow(slot, false)
+                                ),
+                            )}
                         </Reorder.Group>
                     </LazyMotion>
                 )}
@@ -407,10 +385,10 @@ interface SheetRowProps {
     selected: boolean;
     /** `extend` is the click's shift state: paint the range, do not move focus. */
     onSelect: (extend: boolean) => void;
-    /** The pointer picked this row up; the block follows it if it is in one. */
+    /** Drawn inside the selected block, which is the draggable item instead. */
+    inBlock: boolean;
+    /** The pointer picked up this row on its own. */
     onGrab: () => void;
-    /** The pointer let it go, which is where a dragged block lands. */
-    onDrop: () => void;
     isRenaming: boolean;
     onStartRename: () => void;
     onDelete: () => void;
@@ -420,9 +398,9 @@ function SheetRow({
     sheet,
     active,
     selected,
+    inBlock,
     onSelect,
     onGrab,
-    onDrop,
     isRenaming,
     onStartRename,
     onDelete,
@@ -511,15 +489,8 @@ function SheetRow({
         );
     }
 
-    // relative so the dragged row's auto z-index lifts it above its neighbors.
-    return (
-        <Reorder.Item
-            as="div"
-            value={sheet.id}
-            onDragStart={onGrab}
-            onDragEnd={onDrop}
-            className="group relative flex items-center"
-        >
+    const content = (
+        <>
             <div
                 role="button"
                 tabIndex={0}
@@ -546,6 +517,7 @@ function SheetRow({
                     }
                 }}
                 aria-current={active ? "true" : undefined}
+                data-sheet-id={sheet.id}
                 data-testid={`sheet-${sheet.id}`}
                 data-selected={selected ? "true" : undefined}
                 className={cn(
@@ -601,6 +573,15 @@ function SheetRow({
                     ×
                 </button>
             </Tip>
+        </>
+    );
+
+    // relative so the dragged row's auto z-index lifts it above its neighbors.
+    const rowClass = "group relative flex items-center";
+    if (inBlock) return <div className={rowClass}>{content}</div>;
+    return (
+        <Reorder.Item as="div" value={sheet.id} onDragStart={onGrab} className={rowClass}>
+            {content}
         </Reorder.Item>
     );
 }

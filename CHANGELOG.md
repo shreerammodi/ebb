@@ -17,6 +17,9 @@ format, and this project obeys [Semantic Versioning](https://semver.org/spec/v2.
 
 ### Fixed
 
+- **Dragging a selection of sheets moves it as one block.** Only the sheet
+  under the pointer moved until the drag was released, and the number of
+  sheets selected changed along the way.
 - **Deleting a cell's text takes its card marker with it.** Emptying a cell
   marked as a card left the blue rule under a blank cell, which showed most
   after extending a card and then deleting the copy.

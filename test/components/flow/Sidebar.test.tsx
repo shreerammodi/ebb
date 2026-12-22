@@ -329,8 +329,8 @@ describe("Sidebar", () => {
 
     // Drag-to-reorder is driven by Motion's Reorder pointer gestures, which need
     // real layout measurement jsdom can't provide; the store's reorderSheets is
-    // covered directly in useFlowStore.test.ts, and where a dragged block of
-    // sheets lands is covered by dropSheetRange in model/flow.test.ts.
+    // covered directly in useFlowStore.test.ts, and the slots a dragged block
+    // moves through are covered by sheetSlots in model/flow.test.ts.
     it("renders flow sheets in order for reordering", () => {
         const { caseId, daId } = setupRound();
         renderSidebar();
@@ -368,6 +368,32 @@ describe("Sidebar", () => {
             for (const id of [caseId, daId, extraId]) {
                 expect(screen.getByTestId(`sheet-${id}`)).toHaveAttribute("data-selected", "true");
             }
+        });
+
+        it("makes the range one draggable block, and a single sheet none", async () => {
+            const user = userEvent.setup();
+            const { caseId, daId, extraId } = threeSheets();
+            renderSidebar();
+            expect(screen.queryByTestId("sheet-block")).toBeNull();
+
+            await shiftClick(user, daId);
+
+            const block = screen.getByTestId("sheet-block");
+            expect(block).toContainElement(screen.getByTestId(`sheet-${caseId}`));
+            expect(block).toContainElement(screen.getByTestId(`sheet-${daId}`));
+            expect(block).not.toContainElement(screen.getByTestId(`sheet-${extraId}`));
+        });
+
+        it("keeps focus on the row a shifted Enter extends to", async () => {
+            const user = userEvent.setup();
+            const { daId } = threeSheets();
+            renderSidebar();
+
+            screen.getByTestId(`sheet-${daId}`).focus();
+            await user.keyboard("{Shift>}{Enter}{/Shift}");
+
+            expect(screen.getByTestId("sheet-block")).toBeInTheDocument();
+            expect(screen.getByTestId(`sheet-${daId}`)).toHaveFocus();
         });
 
         it("reads the count in the section label", async () => {
