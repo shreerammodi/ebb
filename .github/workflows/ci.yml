@@ -22,7 +22,9 @@ jobs:
               with:
                   node-version: 24
                   cache: npm
-            - run: npm ci
+            # --no-audit drops only the summary npm ci prints, which never fails
+            # an install. The advisory job is the audit that gates.
+            - run: npm ci --no-audit
             - run: npm test
             - run: npm run lint
             - run: npm run build
