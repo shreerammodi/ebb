@@ -56,11 +56,13 @@ Then commit all four, tag `vX.Y.Z`, and push with `git push --follow-tags`.
 
 ## 3. Continuous integration (`.github/workflows/ci.yml`)
 
-Runs on every push to `main` and every PR. Three parallel jobs, all on
+Runs on every push to `main` and every PR. Four parallel jobs, all on
 `ubuntu-22.04`:
 
-- **`web`** - `npm ci --no-audit -> npm test -> npm run lint -> npm run build`. Gates all
-  logic, including the pure update-policy tests in `src/lib/update/*.test.ts`.
+- **`test`** - `npm ci --no-audit -> npm test`. Gates all logic, including the
+  pure update-policy tests in `src/lib/update/*.test.ts`.
+- **`web`** - `npm ci --no-audit -> npm run lint -> npm run build`. Separate from
+  `test` so the slowest step does not hold up the other two.
 - **`desktop`** - `cargo check -> cargo test`. It needs no web build: with
   `devUrl` set and the `custom-protocol` feature off, Tauri's
   `generate_context!` embeds no assets and never opens `frontendDist: ../out`.
