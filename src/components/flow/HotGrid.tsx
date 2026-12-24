@@ -28,6 +28,7 @@ import { contactName } from "@/lib/collab/contacts";
 import { liveCells } from "@/lib/collab/doc";
 import {
     isReplicatedSource,
+    driftOpsFor,
     rowOpFromHook,
     textOpsFromChanges,
     type ModelChange,
@@ -261,6 +262,16 @@ function paintPeerMark(TD: HTMLElement, sheetId: string | null, col: ModelCol, r
     TD.classList.add(PEER_CLASS);
     if (peer.editing) TD.classList.add(LOCK_CLASS);
     TD.dataset.peer = peerInitial(contactName(contacts, peer.endpointId));
+}
+
+/**
+ * Puts a sheet as the store saved it into the replica, for the writes that
+ * reach no hook of their own. Call it once the store holds the settled grid.
+ */
+function recordSettledSheet(sheetId: string | null): void {
+    const sheet = useFlowStore.getState().round?.sheets.find((s) => s.id === sheetId);
+    const replicated = sheet && getReplica()?.sheets[sheet.id];
+    if (replicated) recordOps(driftOpsFor(replicated, sheet));
 }
 
 /** Redraws the selection box over the travelling block after a nudge. */
@@ -1272,7 +1283,7 @@ export default memo(function HotGrid({ sheetId, pane }: { sheetId: string; pane:
         if (!hot || !paste) return;
         const { shift } = paste;
         if (paste.insert) shiftMetaDown(hot, shift);
-        const laid = paste.clip ? applyClip(hot, shift) : [];
+        if (paste.clip) applyClip(hot, shift);
         const cols = pasteCols(hot, shift);
         attachMetaUndo({
             cols,
@@ -1280,33 +1291,14 @@ export default memo(function HotGrid({ sheetId, pane }: { sheetId: string; pane:
             after: snapshotClasses(hot, cols),
         });
         hot.render();
-        // The opens beforePaste recorded moved each displaced cell with its
-        // own decoration, which is what a cell identity is for; only the
-        // pasted cells' new decorations still have to reach the replica.
-        const sid = currentSheetIdRef.current;
-        if (sid) {
-            const ops: CollabOp[] = [];
-            for (const [row, col] of laid) {
-                const at = toModelCol(gridCol(col), loadedSpacersRef.current);
-                if (at === null) continue;
-                const meta = hot.getCellMeta(row, col);
-                const source = meta.source as CellSource | undefined;
-                ops.push({
-                    kind: "cellMeta",
-                    sheetId: sid,
-                    col: at,
-                    row,
-                    meta: {
-                        ...classNameToMeta((meta.className ?? "") as string),
-                        ...(source && { source }),
-                    },
-                });
-            }
-            recordOps(ops);
-        }
         // afterChange snapshotted the pasted text while the meta was still
         // the old layout, so the store needs the settled state.
         snapshot();
+        // The opens beforePaste recorded moved each displaced cell with its
+        // own decoration. The pasted decorations reach no hook, and the text
+        // hook skips a value equal to the one the paste displaced, though the
+        // cell opened for it is blank.
+        recordSettledSheet(currentSheetIdRef.current);
     }, [snapshot]);
 
     // Returning false is Handsontable's documented way to cancel an undo push.
@@ -1325,16 +1317,18 @@ export default memo(function HotGrid({ sheetId, pane }: { sheetId: string; pane:
     // reunites them against the action it recorded.
     const afterUndo = useCallback(() => {
         const hot = hotRef.current?.hotInstance;
-        if (!hot || !restoreMetaUndo(hot)) return;
-        hot.render();
+        if (!hot) return;
+        if (restoreMetaUndo(hot)) hot.render();
         snapshot();
+        recordSettledSheet(currentSheetIdRef.current);
     }, [snapshot]);
 
     const afterRedo = useCallback(() => {
         const hot = hotRef.current?.hotInstance;
-        if (!hot || !restoreMetaRedo(hot)) return;
-        hot.render();
+        if (!hot) return;
+        if (restoreMetaRedo(hot)) hot.render();
         snapshot();
+        recordSettledSheet(currentSheetIdRef.current);
     }, [snapshot]);
 
     const beforeKeyDown = useCallback(
@@ -1421,6 +1415,8 @@ export default memo(function HotGrid({ sheetId, pane }: { sheetId: string; pane:
                                 .map((v) => (typeof v === "string" ? v : null));
                             recordOps(replaceSpanOps(sid, at, 0, texts));
                         }
+                        // The replaced cells start bare.
+                        recordSettledSheet(sid);
                     }
                 } else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
                     const dr = e.key === "ArrowDown" ? 1 : -1;

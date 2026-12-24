@@ -8,10 +8,15 @@
  * its own call site.
  */
 
+import { widestRow } from "@/lib/grid/codec";
 import type { ModelCol } from "@/lib/grid/colSpace";
+import { MAX_FLOW_COLS } from "@/lib/grid/flowColumns";
 import { STRUCTURED_WRITE } from "@/lib/grid/staleSource";
+import type { FlowSheet } from "@/lib/model/flow";
 
+import { liveCells, MAX_ROWS, sheetWidth } from "./doc";
 import type { CollabOp } from "./ops";
+import type { CollabSheet } from "./types";
 
 /**
  * Writes that change text and move no cell, so a per-cell replay is exact.
@@ -65,6 +70,43 @@ export function textOpsFromChanges(sheetId: string, changes: readonly ModelChang
             row,
             text: typeof newValue === "string" ? newValue : null,
         });
+    }
+    return ops;
+}
+
+/** A decoration in one spelling, whatever order its keys were set in. */
+function metaKey(meta: object | undefined): string {
+    return JSON.stringify(Object.entries(meta ?? {}).sort(([a], [b]) => (a < b ? -1 : 1)));
+}
+
+/**
+ * Ops that bring a replicated sheet to what the store saved off the grid.
+ *
+ * Handsontable's undo puts decorations back as cell meta and a removed row
+ * back as source data, and a block move carries decorations with it. None of
+ * that reaches the change hook, so a partner would be left with a blank row or
+ * a mark on the wrong argument. Only cells that differ are written.
+ */
+export function driftOpsFor(
+    sheet: CollabSheet,
+    saved: Pick<FlowSheet, "data" | "meta">,
+): CollabOp[] {
+    const ops: CollabOp[] = [];
+    const width = Math.min(Math.max(sheetWidth(sheet), widestRow(saved.data)), MAX_FLOW_COLS);
+    for (let col = 0; col < width; col++) {
+        const live = liveCells(sheet, col);
+        const rows = Math.min(Math.max(live.length, saved.data.length), MAX_ROWS);
+        for (let row = 0; row < rows; row++) {
+            const cell = live[row];
+            const text = saved.data[row]?.[col] ?? null;
+            if ((cell?.text ?? "") !== (text ?? "")) {
+                ops.push({ kind: "cellText", sheetId: sheet.id, col, row, text });
+            }
+            const meta = saved.meta[`${row},${col}`];
+            if (metaKey(cell?.meta) !== metaKey(meta)) {
+                ops.push({ kind: "cellMeta", sheetId: sheet.id, col, row, meta: meta ?? {} });
+            }
+        }
     }
     return ops;
 }
