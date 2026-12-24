@@ -26,12 +26,6 @@ export function basename(path: string): string {
     return cut === -1 ? path : path.slice(cut + 1);
 }
 
-/** Directory portion of a path, or "" when the path has no separator. */
-export function dirname(path: string): string {
-    const cut = lastSeparator(path);
-    return cut === -1 ? "" : path.slice(0, cut);
-}
-
 /** Basename with a trailing .ebb removed. */
 export function stem(path: string): string {
     const name = basename(path);

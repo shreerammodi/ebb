@@ -6,7 +6,6 @@ import type { Scouting } from "@/lib/model/types";
 import {
     basename,
     dedupeFilename,
-    dirname,
     displayPath,
     joinPath,
     stem,
@@ -29,13 +28,10 @@ describe("path splitting", () => {
     it("handles both separators, because Windows paths arrive verbatim", () => {
         expect(basename("/home/a/round.ebb")).toBe("round.ebb");
         expect(basename("C:\\Users\\a\\round.ebb")).toBe("round.ebb");
-        expect(dirname("/home/a/round.ebb")).toBe("/home/a");
-        expect(dirname("C:\\Users\\a\\round.ebb")).toBe("C:\\Users\\a");
     });
 
-    it("treats a bare name as having no directory", () => {
+    it("returns a bare name unchanged", () => {
         expect(basename("round.ebb")).toBe("round.ebb");
-        expect(dirname("round.ebb")).toBe("");
     });
 
     it("strips only the .ebb extension, case-insensitively", () => {
