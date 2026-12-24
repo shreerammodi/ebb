@@ -4,7 +4,7 @@
  * The Rust host has already authenticated the caller and parsed the JSON, so
  * this layer decides what a route means for the live flow. Every failure is a
  * named error the caller can put in front of a user, never a throw: a send
- * that arrives while the dashboard is open answers "no-active-sheet" rather
+ * that arrives while the start screen is open answers "no-active-sheet" rather
  * than hanging until the host's deadline.
  */
 

@@ -421,7 +421,7 @@ function startMove(): void {
 }
 
 /**
- * How the collaboration commands reach the user: corner messages, and three
+ * How the collaboration commands reach the user: corner messages, and four
  * dialogs. The share sheet is one, because a code has to be on screen while a
  * partner types it; the code field is the second, because a paste is not a
  * notice; the consent question is the third, asked once at the moment a

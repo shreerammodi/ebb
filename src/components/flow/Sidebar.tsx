@@ -76,7 +76,7 @@ export default function Sidebar() {
 
     // Deleting a sheet wipes a whole column of a live round, so it must be
     // reversible at the point of action - not only via a keyboard Undo the user
-    // may not know about. Mirror the dashboard's soft-delete + Undo toast.
+    // may not know about, so the toast carries an Undo.
     function deleteSheet(sheetId: string) {
         const removed = removeSheet(sheetId);
         if (!removed) return;
