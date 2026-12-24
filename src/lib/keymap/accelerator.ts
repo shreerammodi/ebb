@@ -86,9 +86,9 @@ export function chordToAccelerator(chord: string): string | null {
         token = key;
     } else if (/^[0-9]$/.test(key) || FUNCTION_KEY.test(key)) {
         token = key;
-    } else if (key in KEY_TOKENS) {
+    } else if (Object.hasOwn(KEY_TOKENS, key)) {
         token = KEY_TOKENS[key]!;
-    } else if (key in SHIFTED_KEY_TOKENS) {
+    } else if (Object.hasOwn(SHIFTED_KEY_TOKENS, key)) {
         shift = true;
         token = SHIFTED_KEY_TOKENS[key]!;
     } else {

@@ -49,6 +49,7 @@ describe("chordToAccelerator", () => {
         expect(chordToAccelerator("Alt+\\")).toBeNull(); // Alt-only types glyphs
         expect(chordToAccelerator("Enter")).toBeNull(); // bare named key
         expect(chordToAccelerator("Meta+z Meta+x")).toBeNull(); // two-key sequence
+        expect(chordToAccelerator("Meta+constructor")).toBeNull(); // on every object, not a key
         expect(chordToAccelerator("Meta+?")).toBeNull(); // shifted symbol has no token
         expect(chordToAccelerator("Meta++")).toBeNull(); // literal "+" key has no muda token
         expect(chordToAccelerator("Meta++ Meta+x")).toBeNull(); // two-key sequence, first chord ends in "+"
