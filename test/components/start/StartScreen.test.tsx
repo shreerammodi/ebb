@@ -58,6 +58,8 @@ beforeEach(() => {
     replace.mockReset();
     localStorage.setItem("ebb-idb-migrated", "1");
     useFlowStore.setState({ newFlowOpen: false, settingsOpen: false });
+    // An invitation left waiting is one more row for the cursor to walk.
+    useCollabStore.setState({ invites: [] });
 });
 
 describe("StartScreen", () => {
@@ -186,7 +188,6 @@ describe("an invitation on the start screen", () => {
 
     beforeEach(() => {
         joined.length = 0;
-        useCollabStore.setState({ invites: [] });
         useFlowStore.setState({ contacts: { [ALEX]: { name: "Alex" } } });
     });
 
@@ -229,7 +230,6 @@ describe("an invitation on the start screen", () => {
 describe("joining with a code from the start screen", () => {
     beforeEach(() => {
         ran.length = 0;
-        useCollabStore.setState({ invites: [] });
         // A session is an iroh endpoint, which only the shell can bind.
         (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {};
     });
