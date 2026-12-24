@@ -11,7 +11,19 @@
 import DOMPurify from "dompurify";
 import { marked } from "marked";
 
+const escapeHtml = (text: string): string =>
+    text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
 export function renderRfdHtml(text: string): string {
+    let html: string;
+    try {
+        html = marked.parse(text) as string;
+    } catch {
+        // The parser recurses per level of nesting, and a few thousand quote
+        // marks exhaust the stack. The print view renders every author's notes
+        // whenever a round is open, so a throw would take the workspace down.
+        html = `<pre>${escapeHtml(text)}</pre>`;
+    }
     // No RFD link navigates, whoever wrote it. A peer's note is markdown from a
     // trust boundary and a top-level navigation is the one thing the CSP does
     // not restrain, so their link would replace the flowing app with their
@@ -20,5 +32,5 @@ export function renderRfdHtml(text: string): string {
     // walks away from an unsaved round in a browser. The app's own outbound
     // links go through the scoped opener instead, which is where a link that
     // should reach a browser belongs.
-    return DOMPurify.sanitize(marked.parse(text) as string, { FORBID_ATTR: ["href"] });
+    return DOMPurify.sanitize(html, { FORBID_ATTR: ["href"] });
 }

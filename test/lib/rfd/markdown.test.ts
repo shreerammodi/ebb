@@ -49,6 +49,14 @@ describe("renderRfdHtml", () => {
         expect(html).not.toContain("alert");
     });
 
+    it("shows notes nested past what the parser can walk as plain text", () => {
+        // The print view renders every note whenever a round is open, so a
+        // throw here takes the whole workspace down.
+        const html = renderRfdHtml(">".repeat(20_000) + "<b>real notes</b>");
+        expect(html).toContain("&lt;b&gt;real notes&lt;/b&gt;");
+        expect(html).not.toContain("<b>");
+    });
+
     it("drops an embedded frame outright", () => {
         const html = renderRfdHtml('<iframe src="https://evil.example"></iframe>');
         expect(html).not.toContain("iframe");
