@@ -532,6 +532,19 @@ describe("split view", () => {
         expect(useFlowStore.getState().focusedPane).toBe(1);
     });
 
+    it("a partner deleting pane 1's sheet promotes pane 2's sheet and collapses the split", () => {
+        const { a, b } = threeFlowSheets();
+        useFlowStore.getState().toggleSplit(); // a | b, focus 1
+        const round = useFlowStore.getState().round!;
+        const sheets = round.sheets.filter((s) => s.id !== a);
+        useFlowStore.getState().applyRemoteRound({ ...round, sheets });
+        expect(useFlowStore.getState()).toMatchObject({
+            activeSheetId: b,
+            splitSheetId: null,
+            focusedPane: 1,
+        });
+    });
+
     it("removeSheet on a sheet shown in neither pane leaves the split untouched", () => {
         const { a, b, c } = threeFlowSheets();
         useFlowStore.getState().toggleSplit(); // a | b, focus 1
