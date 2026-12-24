@@ -1,6 +1,5 @@
 import { act, render, waitFor } from "@testing-library/react";
 import Handsontable from "handsontable/base";
-import { registerAllModules } from "handsontable/registry";
 import { useLayoutEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -22,8 +21,6 @@ import { useCollabStore } from "@/lib/store/useCollabStore";
 import { useFlowStore } from "@/lib/store/useFlowStore";
 
 import { installFakeFlowFs } from "../../support/fakeFlowFs";
-
-registerAllModules();
 
 // Every test outside the first describe mounts a real Handsontable and waits
 // out one or more full repaints; flipping alignment mid-test pays for two. On

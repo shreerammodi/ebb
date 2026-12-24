@@ -4,7 +4,19 @@ import { HotTable } from "@handsontable/react-wrapper";
 import type { HotTableRef } from "@handsontable/react-wrapper";
 import type Handsontable from "handsontable";
 import type { CellCoords } from "handsontable";
-import { registerAllModules } from "handsontable/registry";
+import {
+    AutoColumnSize,
+    Autofill,
+    AutoRowSize,
+    ContextMenu,
+    CopyPaste,
+    DragToScroll,
+    MultipleSelectionHandles,
+    NestedHeaders,
+    registerPlugin,
+    TouchScroll,
+    UndoRedo,
+} from "handsontable/plugins";
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import "handsontable/styles/handsontable.min.css";
@@ -103,7 +115,22 @@ import { textWordCount } from "@/lib/speechTime";
 import { useCollabStore } from "@/lib/store/useCollabStore";
 import { useFlowStore, ZOOM_STEP } from "@/lib/store/useFlowStore";
 
-registerAllModules();
+// The plugins the grid's settings turn on, plus the two Handsontable switches on
+// by itself for touch and mobile. AutoColumnSize stays off; ContextMenu refuses
+// to start without it. The text cell type comes with the base build.
+// A setting for any other plugin does nothing until that plugin is listed here.
+[
+    AutoColumnSize,
+    Autofill,
+    AutoRowSize,
+    ContextMenu,
+    CopyPaste,
+    DragToScroll,
+    MultipleSelectionHandles,
+    NestedHeaders,
+    TouchScroll,
+    UndoRedo,
+].forEach((plugin) => registerPlugin(plugin));
 
 // Empty rows a sheet shows up front, so the cursor can arrow down into blank
 // space to align an argument with the speech it answers. minSpareRows grows
