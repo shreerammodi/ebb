@@ -126,6 +126,33 @@ describe("revertMove", () => {
     });
 });
 
+describe("provenance under a move", () => {
+    const from = (token: string) => ({ app: "cardmirror", token });
+    const linked = () =>
+        fakeGrid([["A"], ["B"], ["C"]], {}, { "0,0": from("a"), "2,0": from("c") });
+
+    it("is back on its own cell after a revert", () => {
+        const g = linked();
+        beginMove(g, { startRow: 0, endRow: 0, startCol: 0, endCol: 0 });
+
+        nudge(1);
+        revertMove();
+
+        expect(g.sources).toEqual({ "0,0": from("a"), "2,0": from("c") });
+    });
+
+    it("lands with the text it names after a commit", () => {
+        const g = linked();
+        beginMove(g, { startRow: 0, endRow: 0, startCol: 0, endCol: 0 });
+
+        nudge(1);
+        commitMove();
+
+        expect(g.col(0)).toEqual(["B", "A", "C"]);
+        expect(g.sources).toEqual({ "1,0": from("a"), "2,0": from("c") });
+    });
+});
+
 describe("commitMove", () => {
     it("lands the same grid the accumulated nudges produced", () => {
         const g = oneCol();

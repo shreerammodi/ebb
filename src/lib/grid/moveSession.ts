@@ -106,9 +106,13 @@ function restoreEntryState(s: Session): void {
         s.data[i].forEach((value, row) => {
             changes.push([row, col, value]);
             s.grid.setCellMeta(row, col, "className", "");
+            s.grid.setCellMeta(row, col, "source", undefined);
         });
     });
-    for (const [row, col, cls] of s.classes) s.grid.setCellMeta(row, col, "className", cls);
+    for (const [row, col, cls, source] of s.classes) {
+        s.grid.setCellMeta(row, col, "className", cls);
+        if (source) s.grid.setCellMeta(row, col, "source", source);
+    }
     s.grid.setDataAtCell(changes, STRUCTURED_WRITE);
 }
 
