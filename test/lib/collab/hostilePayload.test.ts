@@ -827,3 +827,21 @@ describe("how many bytes a peer can put in the file", () => {
         expect(() => serializeFlow(round)).toThrow(/longer than/);
     });
 });
+
+describe("a stamp whose actor is not a name", () => {
+    it("is refused, because ordering it or keying a vector by it throws", () => {
+        const stamp = { ms: 1, counter: 0, actor: { toString: null } };
+        const line = JSON.stringify({
+            type: "delta",
+            doc: { roundId: "r", round: { firstSide: { value: "aff", stamp } }, sheets: {} },
+        });
+        expect(onWire(line)).toBeNull();
+    });
+
+    it("is refused on a cell too, whose identity is built from it", () => {
+        const cell = { ...hostileCell({}), actor: { toString: null } };
+        const sheet = { id: "s", fields: {}, deleted: null, cells: { "0|1|x": cell } };
+        const doc = { roundId: "r", round: {}, sheets: { s: sheet } };
+        expect(onWire(JSON.stringify({ type: "delta", doc }))).toBeNull();
+    });
+});

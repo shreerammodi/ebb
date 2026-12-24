@@ -238,6 +238,16 @@ function fits(value: unknown): boolean {
 }
 
 /**
+ * A stamp as far as a document's need checking. Its counts may be anything,
+ * because the order reads one no clock produced as the origin's; its actor has
+ * to be text, because the order compares it and the vector is keyed by it, and
+ * an object there can throw in both.
+ */
+function isStampShape(value: unknown): boolean {
+    return isRecord(value) && typeof value.actor === "string";
+}
+
+/**
  * A register the merge and the projection each dereference the moment a
  * document lands: `mergeRegisters` compares its stamp and the projection writes
  * its value into the file whole. Checked for shape rather than for a stamp a
@@ -245,7 +255,7 @@ function fits(value: unknown): boolean {
  * survive a count it does not recognize.
  */
 function isRegister(value: unknown): boolean {
-    return isRecord(value) && isRecord(value.stamp) && fits(value.value);
+    return isRecord(value) && isStampShape(value.stamp) && fits(value.value);
 }
 
 /**
@@ -263,9 +273,10 @@ function isRegister(value: unknown): boolean {
 function isCell(value: unknown): boolean {
     return (
         isRecord(value) &&
-        isRecord(value.textStamp) &&
-        isRecord(value.metaStamp) &&
-        (value.deleted === null || isRecord(value.deleted)) &&
+        typeof value.actor === "string" &&
+        isStampShape(value.textStamp) &&
+        isStampShape(value.metaStamp) &&
+        (value.deleted === null || isStampShape(value.deleted)) &&
         (value.text === null || typeof value.text === "string") &&
         isCleanMap(value.meta) &&
         fits(value.text) &&
@@ -292,7 +303,7 @@ function isDocMessage(m: Record<string, unknown>): m is DocMessage {
     return Object.values(doc.sheets).every(
         (sheet) =>
             isRecord(sheet) &&
-            (sheet.deleted === null || isRecord(sheet.deleted)) &&
+            (sheet.deleted === null || isStampShape(sheet.deleted)) &&
             isCleanMap(sheet.fields) &&
             isCleanMap(sheet.cells) &&
             Object.values(sheet.fields).every(isRegister) &&
