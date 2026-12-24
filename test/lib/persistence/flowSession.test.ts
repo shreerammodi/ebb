@@ -360,3 +360,37 @@ describe("attachFlowAutosave", () => {
         stop();
     });
 });
+
+describe("a recovery copy still being dropped", () => {
+    beforeEach(() => vi.useRealTimers());
+
+    it("never takes the next save's copy with it", async () => {
+        const round = makeFlowRound({});
+        // The shell runs file commands off its main thread, so a removal can
+        // land after a write that was asked for later.
+        let drop: (() => void) | undefined;
+        fs.clearSwap = (path) => {
+            const { promise, resolve } = Promise.withResolvers<void>();
+            drop = () => {
+                fs.swaps.delete(path);
+                resolve();
+            };
+            return promise;
+        };
+
+        const first = saveFlowNow("/a.ebb", round);
+        await vi.waitFor(() => expect(drop).toBeDefined());
+        fs.failFlowWrites = "denied";
+        const newer = { ...round, scouting: { ...round.scouting, judge: "Rivera" } };
+        const second = saveFlowNow("/a.ebb", newer);
+        // Room for the second save to run ahead, if nothing holds it.
+        await new Promise((r) => setTimeout(r, 0));
+        drop!();
+
+        expect(await first).toBe(true);
+        expect(await second).toBe(false);
+        const opened = await readFlowAt("/a.ebb", fs);
+        expect(opened!.recovered).toBe(true);
+        expect(opened!.round.scouting.judge).toBe("Rivera");
+    });
+});

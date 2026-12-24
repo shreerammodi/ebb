@@ -297,9 +297,11 @@ function persist(path: string, round: FlowRound, force: boolean): Promise<Landed
             if (isConflict(err)) return "conflict";
             return swapped ? "swap" : "none";
         }
-        // A copy that outlives this only matches the file, and a copy that
-        // matches is not restored from.
-        void io.clearSwap(path).catch(() => undefined);
+        // Waited for, because the shell runs commands in parallel: a removal
+        // still in flight could land after the next save's copy and take the
+        // only record of a round the file then refuses. A failed one is fine;
+        // the copy left behind matches the file and is not restored from.
+        await io.clearSwap(path).catch(() => undefined);
         // Beside each save, and only once the flow itself landed: a sidecar
         // that outran the file it stamps would be discarded on the next open
         // anyway.
