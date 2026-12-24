@@ -90,7 +90,7 @@ const BY_ID: Record<FontId, FontOption> = Object.fromEntries(FONTS.map((f) => [f
 >;
 
 export function isFontId(value: unknown): value is FontId {
-    return typeof value === "string" && value in BY_ID;
+    return typeof value === "string" && Object.hasOwn(BY_ID, value);
 }
 
 export function resolveFontId(value: unknown): FontId {
@@ -116,8 +116,8 @@ const BY_LABEL: Record<string, FontId> = Object.fromEntries(
  */
 export function resolveFontName(value: unknown): FontId {
     if (typeof value === "string") {
-        const byLabel = BY_LABEL[value.trim().toLowerCase()];
-        if (byLabel) return byLabel;
+        const label = value.trim().toLowerCase();
+        if (Object.hasOwn(BY_LABEL, label)) return BY_LABEL[label];
         if (isFontId(value)) return value;
     }
     return DEFAULT_FONT_ID;

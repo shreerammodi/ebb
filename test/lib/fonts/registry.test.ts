@@ -65,6 +65,9 @@ describe("font registry", () => {
         expect(resolveFontName("plex-mono")).toBe("plex-mono");
         expect(resolveFontName("nope")).toBe("pretendard");
         expect(resolveFontName(undefined)).toBe("pretendard");
+        // On every object, so a hand-edited config naming one is not a font.
+        expect(resolveFontName("constructor")).toBe("pretendard");
+        expect(resolveFontName("toString")).toBe("pretendard");
     });
 
     it("categorizes mono vs sans", () => {
