@@ -61,9 +61,9 @@ Runs on every push to `main` and every PR. Three parallel jobs, all on
 
 - **`web`** - `npm ci -> npm test -> npm run lint -> npm run build`. Gates all
   logic, including the pure update-policy tests in `src/lib/update/*.test.ts`.
-- **`desktop`** - `npm ci -> npm run build -> cargo check -> cargo test`. The
-  web build runs first because Tauri's `generate_context!` reads
-  `frontendDist: ../out`, which must exist for `cargo check` to compile.
+- **`desktop`** - `cargo check -> cargo test`. It needs no web build: with
+  `devUrl` set and the `custom-protocol` feature off, Tauri's
+  `generate_context!` embeds no assets and never opens `frontendDist: ../out`.
 - **`advisory`** - `npm audit --audit-level=critical` and `cargo audit` against
   `src-tauri/Cargo.lock`. Both read a lock file and query a database, so the
   job runs no `npm ci` and no build, which keeps it clear of every package's

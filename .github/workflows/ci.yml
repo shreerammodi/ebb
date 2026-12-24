@@ -32,10 +32,6 @@ jobs:
         runs-on: ubuntu-22.04
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-              with:
-                  node-version: 24
-                  cache: npm
             - uses: dtolnay/rust-toolchain@4be7066ada62dd38de10e7b70166bc74ed198c30 # stable
             - uses: swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
               with:
@@ -49,9 +45,9 @@ jobs:
                     librsvg2-dev \
                     patchelf \
                     libssl-dev
-            # generate_context! reads frontendDist (../out), so it must exist.
-            - run: npm ci
-            - run: npm run build
+            # No web build here: with devUrl set and the custom-protocol feature
+            # off, generate_context! embeds no assets and never opens
+            # frontendDist (../out). The web job is what builds the export.
             - run: cargo check --manifest-path src-tauri/Cargo.toml
             # The shell's own tests cover the atomic write, the refusal to
             # overwrite a flow changed on disk, and the camelCase wire format -
