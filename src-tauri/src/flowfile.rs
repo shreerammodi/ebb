@@ -297,13 +297,16 @@ fn portable_stem(stem: &str) -> String {
         })
         .collect();
     out.truncate(out.trim_end_matches(['.', ' ']).len());
-    let device = out.split('.').next().unwrap_or("").to_ascii_uppercase();
+    // Windows reads the device off everything before the first dot, spaces at
+    // its end aside, so that is the part the underscore has to change.
+    let base = out.split('.').next().unwrap_or("").trim_end().len();
+    let device = out[..base].to_ascii_uppercase();
     let reserved = matches!(device.as_str(), "CON" | "PRN" | "AUX" | "NUL")
         || ((device.starts_with("COM") || device.starts_with("LPT"))
             && device.len() == 4
             && device.as_bytes()[3].is_ascii_digit());
     if reserved {
-        out.push('_');
+        out.insert(base, '_');
     }
     out
 }
@@ -385,7 +388,8 @@ mod tests {
         assert_eq!(portable_stem("a<b>c\"d|e?f*g"), "a-b-c-d-e-f-g");
         assert_eq!(portable_stem("trailing. "), "trailing");
         assert_eq!(portable_stem("nul"), "nul_");
-        assert_eq!(portable_stem("Com1.round"), "Com1.round_");
+        assert_eq!(portable_stem("Com1.round"), "Com1_.round");
+        assert_eq!(portable_stem("aux .1"), "aux_ .1");
         assert_eq!(portable_stem("Console"), "Console");
         assert_eq!(portable_stem("..."), "");
     }
