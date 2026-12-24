@@ -255,13 +255,14 @@ edge case; otherwise leave the code bare.
 - **Section banners are a deliberate convention** (`// --- Actions ---...`);
   keep them, and keep directive comments (`eslint-disable`,
   `@ts-expect-error`) intact.
-- **Use the model's vocabulary** (`src/lib/model/types.ts` is the source of
-  truth): a **sheet** is a page of the flow (not "page"/"tab"); a **node** is
-  an `ArgumentNode` datum; a **cell** is the grid slot at `(speechId, row)` -
-  never conflate node and cell; a **speech** is a column identity ("column"
-  is fine for the visual dimension); **side** is aff/neg while **role** also
-  includes judge. In export code, disambiguate the app's `Sheet` from Excel
-  worksheets explicitly.
+- **Use the model's vocabulary** (`flow.ts` and `types.ts` in `src/lib/model/`
+  are the source of truth): a **sheet** is a page of the flow (not "page"/"tab"),
+  a `FlowSheet`; a **cell** is the grid slot at `(row, col)`, its text in the
+  sheet's `data` and its decorations and provenance in a `CellMeta`; a
+  **speech** is a column identity ("column" is fine for the visual dimension);
+  **side** is aff/neg while **role** is what a peer may do in a shared round,
+  editor or viewer. In export code, disambiguate the app's `FlowSheet` from
+  Excel worksheets explicitly.
 - **A side is always aff/neg in the model, never in the UI.** The `Side` type
   is aff/neg for every event, but what the user reads comes from
   `sideLabels(event)`: Parliamentary calls the same two sides Gov and Opp and
@@ -320,9 +321,11 @@ edge case; otherwise leave the code bare.
 - **Every window is a fully independent app instance; there is no "main"
   window.** `src-tauri/src/windows.rs` builds every window at runtime
   (`tauri.conf.json`'s `app.windows` is deliberately empty) with a unique
-  `win-N` label; opening a `.ebb` from the file manager always creates a new
-  window rather than steering an existing one. `windows::target_window`
-  resolves "the window the user is looking at" for the handful of things
+  `win-N` label; opening a `.ebb` from the file manager focuses the window
+  already showing it, or creates a new window rather than steering an existing
+  one; the only window it takes over is a launch's own still-blank start
+  screen. `windows::target_window` resolves "the window the user is looking
+  at" for the handful of things
   that must reach exactly one window - a native menu action, the CardMirror
   bridge, a shared-editing session - since Tauri's own `emit` broadcasts to
   every open webview by default. `shutdown.rs` generalizes the flush-before-
