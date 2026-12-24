@@ -304,6 +304,16 @@ describe("sheet operations", () => {
         expect(state().activeSheetId).toBe(id);
     });
 
+    it("restoreSheet leaves another round alone when its toast outlives the one it came from", () => {
+        loadFresh();
+        const state = () => useFlowStore.getState();
+        const removed = state().removeSheet(state().addSheet({ title: "K", group: "neg" }))!;
+        loadFresh();
+        const next = state().round;
+        state().restoreSheet(removed);
+        expect(state().round).toBe(next);
+    });
+
     it("reorderSheets renumbers only the listed flow sheets", () => {
         loadFresh();
         const state = () => useFlowStore.getState();

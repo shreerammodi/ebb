@@ -38,6 +38,8 @@ import type { UpdateConfig } from "@/lib/update/types";
 
 /** Payload for the delete-sheet Undo toast; the sheet carries its own data. */
 export interface RemovedFlowSheet {
+    /** The round it came out of, which the toast can outlive. */
+    roundId: string;
     sheet: FlowSheet;
     wasActive: boolean;
 }
@@ -857,7 +859,7 @@ export const useFlowStore = create<FlowStore>()((set, get) => ({
             } else {
                 set({ ...cleared, round: nextRound });
             }
-            return { sheet, wasActive };
+            return { roundId: round.id, sheet, wasActive };
         }
 
         let nextActive = activeSheetId;
@@ -867,12 +869,12 @@ export const useFlowStore = create<FlowStore>()((set, get) => ({
             nextActive = (below ?? flows[0])?.id ?? null;
         }
         set({ ...cleared, round: nextRound, activeSheetId: nextActive });
-        return { sheet, wasActive };
+        return { roundId: round.id, sheet, wasActive };
     },
 
     restoreSheet(removed) {
         const { round } = get();
-        if (!round) return;
+        if (!round || round.id !== removed.roundId) return;
         // A delete is never undone in a shared round: a partner holding it
         // would bury the sheet again on the next sync, here as well as there.
         // So the sheet comes back as a new one with the same contents.
