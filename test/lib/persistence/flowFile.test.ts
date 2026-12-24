@@ -40,6 +40,14 @@ describe("serializeFlow", () => {
         expect(() => serializeFlow(noSide)).toThrow(/round\.firstSide is not "aff" or "neg"/);
     });
 
+    it("holds a line CardMirror created, which carries a token and no key", () => {
+        const round = makeFlowRound({});
+        const sheet = round.sheets[1];
+        sheet.data = [["arg four"]];
+        sheet.meta = { "0,0": { source: { app: "cardmirror", token: "cmsrc1.four" } } };
+        expect(parseFlowFile(serializeFlow(round)).sheets[1].meta).toEqual(sheet.meta);
+    });
+
     it("refuses an event name that only the prototype chain answers to", () => {
         // `in` walks the chain, so "constructor" would pass the check and then
         // name no event at all wherever the table is indexed.

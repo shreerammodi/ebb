@@ -145,7 +145,8 @@ function checkCellMeta(value: unknown, path: string): void {
         const s = obj(m.source, `${path}.source`);
         str(s.app, `${path}.source.app`);
         str(s.token, `${path}.source.token`);
-        str(s.key, `${path}.source.key`);
+        // Absent on a line CardMirror created for ebb: nothing sent it.
+        optStr(s.key, `${path}.source.key`);
         optStr(s.title, `${path}.source.title`);
     }
 }
