@@ -1,7 +1,14 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { projectDoc } from "@/lib/collab/doc";
-import { getReplica, replicaRoundId } from "@/lib/collab/replica";
+import { projectDoc, seedDoc } from "@/lib/collab/doc";
+import { merge } from "@/lib/collab/merge";
+import {
+    adoptReplicaActor,
+    getReplica,
+    replaceReplicaDoc,
+    replicaRoundId,
+    setLocalChangeListener,
+} from "@/lib/collab/replica";
 import { makeFlowRound, type FlowRound } from "@/lib/model/flow";
 import { useFlowStore } from "@/lib/store/useFlowStore";
 
@@ -103,5 +110,52 @@ describe("structural store actions reach the replica", () => {
         // Policy has a fixed speaking order, so the swap returns early.
         store.swapSpeakingOrder();
         expect(getReplica()).toBe(before);
+    });
+});
+
+describe("an edit a partner has already heard about", () => {
+    /** A round open here and on a partner's machine, with a session running. */
+    function shared() {
+        const round = makeFlowRound({});
+        const store = useFlowStore.getState();
+        store.loadRound(round);
+        adoptReplicaActor("me");
+        setLocalChangeListener(() => {});
+        let partner = seedDoc(round);
+        /** One round trip: the partner takes this side's document and answers. */
+        const sync = () => {
+            partner = merge(partner, getReplica()!).doc;
+            replaceReplicaDoc(merge(getReplica()!, partner).doc);
+            store.applyRemoteRound(projected(useFlowStore.getState().round!));
+            return projectDoc(partner, round);
+        };
+        return { round, store, sync };
+    }
+
+    afterEach(() => {
+        setLocalChangeListener(null);
+    });
+
+    it("brings a deleted sheet back on both sides when the delete is undone", () => {
+        const { round, store, sync } = shared();
+        const sheet = round.sheets.find((s) => s.kind !== "cx")!;
+        store.updateSheetData(sheet.id, [["perm do both"]], { "0,0": { bold: true } });
+        const removed = store.removeSheet(sheet.id)!;
+        sync();
+
+        store.restoreSheet(removed);
+        const theirs = sync();
+
+        for (const side of [theirs, useFlowStore.getState().round!]) {
+            const back = side.sheets.filter((s) => s.kind !== "cx");
+            expect(back).toHaveLength(1);
+            expect(back[0]).toMatchObject({
+                title: sheet.title,
+                data: [["perm do both"]],
+                meta: { "0,0": { bold: true } },
+            });
+        }
+        const { activeSheetId, round: mine } = useFlowStore.getState();
+        expect(mine!.sheets.map((s) => s.id)).toContain(activeSheetId);
     });
 });

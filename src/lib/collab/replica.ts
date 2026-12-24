@@ -75,6 +75,11 @@ export function setLocalChangeListener(fn: (() => void) | null): void {
     onLocalChange = fn;
 }
 
+/** Whether a session is running, so a partner may already hold any write. */
+export function replicaIsShared(): boolean {
+    return onLocalChange !== null;
+}
+
 /**
  * Takes the document a merge produced. The clock and the identity survive: a
  * fresh clock could repeat a stamp this machine has already written inside the

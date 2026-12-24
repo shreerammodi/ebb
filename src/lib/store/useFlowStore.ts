@@ -12,7 +12,7 @@ import { create } from "zustand";
 import { resolveCardMirrorTextType, type CardMirrorTextType } from "@/lib/bridge/cardmirror";
 import { resolveContacts, type Contacts } from "@/lib/collab/contacts";
 import { forgetJoined } from "@/lib/collab/joined";
-import { clearReplica, recordOp, seedReplica } from "@/lib/collab/replica";
+import { clearReplica, recordOp, replicaIsShared, seedReplica } from "@/lib/collab/replica";
 import { forgetRoundPeers } from "@/lib/collab/roundPeers";
 import { flattenLeaves, type Json } from "@/lib/collab/types";
 import type { CommandId } from "@/lib/commands/registry";
@@ -27,6 +27,7 @@ import {
     type FlowRound,
     type FlowSheet,
 } from "@/lib/model/flow";
+import { uid } from "@/lib/model/ids";
 import type { Scouting, Side } from "@/lib/model/types";
 import { DECISION_SPEECHES_DEFAULT } from "@/lib/rfd/decisionView";
 import { resolveThemeMode, type ThemeMode } from "@/lib/theme/mode";
@@ -872,11 +873,15 @@ export const useFlowStore = create<FlowStore>()((set, get) => ({
     restoreSheet(removed) {
         const { round } = get();
         if (!round) return;
+        // A delete is never undone in a shared round: a partner holding it
+        // would bury the sheet again on the next sync, here as well as there.
+        // So the sheet comes back as a new one with the same contents.
+        const sheet = replicaIsShared() ? { ...removed.sheet, id: uid("sheet") } : removed.sheet;
         set({
-            round: touch({ ...round, sheets: [...round.sheets, removed.sheet] }),
-            ...(removed.wasActive ? { activeSheetId: removed.sheet.id } : {}),
+            round: touch({ ...round, sheets: [...round.sheets, sheet] }),
+            ...(removed.wasActive ? { activeSheetId: sheet.id } : {}),
         });
-        recordOp({ kind: "addSheet", sheet: removed.sheet });
+        recordOp({ kind: "addSheet", sheet });
     },
 
     reorderSheets(orderedFlowSheetIds) {
