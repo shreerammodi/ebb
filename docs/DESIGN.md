@@ -15,6 +15,7 @@ colors:
     warn-amber: "#b45309"
     good-green: "#047857"
     highlight-yellow: "#fde047"
+    partner-orange: "#c2410c"
     canvas-dark: "oklch(0.145 0.005 285.8)"
     panel-dark: "oklch(0.195 0.006 285.9)"
     popover-dark: "oklch(0.225 0.006 285.9)"
@@ -24,19 +25,20 @@ colors:
     selection-violet-dark: "#a78bfa"
     warn-amber-dark: "#f59e0b"
     good-green-dark: "#34d399"
+    partner-orange-dark: "#fb923c"
 typography:
     body:
-        fontFamily: "IBM Plex Sans, sans-serif"
+        fontFamily: "Pretendard, sans-serif"
         fontSize: "14px"
         fontWeight: 400
         lineHeight: 1.5
     title:
-        fontFamily: "IBM Plex Sans, sans-serif"
+        fontFamily: "Pretendard, sans-serif"
         fontSize: "15px"
         fontWeight: 600
         letterSpacing: "-0.01em"
     label:
-        fontFamily: "IBM Plex Sans, sans-serif"
+        fontFamily: "Pretendard, sans-serif"
         fontSize: "13px"
         fontWeight: 500
     micro-label:
@@ -45,7 +47,7 @@ typography:
         fontWeight: 700
         letterSpacing: "0.1em"
     flow:
-        fontFamily: "DM Sans, sans-serif"
+        fontFamily: "Pretendard, sans-serif"
         fontSize: "13px"
         fontWeight: 400
 rounded:
@@ -118,7 +120,7 @@ that doesn't encode information doesn't appear.
 
 ## 2. Colors
 
-A restrained zinc-cool neutral ramp carries the entire chrome; five
+A restrained zinc-cool neutral ramp carries the entire chrome; a few
 reserved hues carry all meaning.
 
 ### Primary
@@ -157,6 +159,8 @@ reserved hues carry all meaning.
   dark #34d399): save/status indicators only.
 - **Highlight Yellow** (#fde047): the cell highlighter swipe on the paper
   sheet; theme-invariant because the sheet is.
+- **Partner Orange** (#c2410c, dark #fb923c): the cell a partner is on in a
+  shared round, with the first letter of their name as a badge.
 
 ### Named Rules
 
@@ -175,9 +179,9 @@ theme-invariant surfaces (the sheet, the settings font sample).
 
 ## 3. Typography
 
-**Body Font:** IBM Plex Sans (sans-serif)
-**Flow Font:** DM Sans by default; user-selectable (Cabin, Lato, Open
-Sans, IBM Plex Sans, Commit Mono, IBM Plex Mono)
+**Body Font:** Pretendard (sans-serif)
+**Flow Font:** Pretendard by default; user-selectable (DM Sans, IBM Plex
+Sans, Cabin, Lato, Open Sans, Geist Sans, Commit Mono, IBM Plex Mono)
 **Mono Font:** Commit Mono (keycaps, chords, micro-labels)
 
 **Character:** One workmanlike sans carries all chrome; the flow font is
@@ -235,8 +239,8 @@ Controls read as instrument switches, not web buttons.
 - **Outline:** transparent fill, line border; hover fills with Fill.
 - **Ghost:** no border, hover fills with Fill; the default for header
   actions.
-- **Focus:** 2px selection-violet ring at 50% opacity, 3px spread;
-  identical on every control.
+- **Focus:** a single 1px ring in `--ring`, a lighter violet than the
+  selection violet; no halo.
 - **Active:** scale 0.96 (motion-safe only).
 
 ### Badges / Pills
@@ -254,8 +258,8 @@ Controls read as instrument switches, not web buttons.
 
 ### Inputs / Fields
 
-- **Style:** 1px Line border, panel background, 8px radius, 32px tall.
-- **Focus:** selection-violet border plus 3px violet ring at 50%.
+- **Style:** 1px Line border, transparent background, 8px radius, 36px tall.
+- **Focus:** the border turns `--ring` violet; no halo.
 - **Invalid:** destructive border and ring.
 
 ### Keycap (signature)
@@ -279,7 +283,8 @@ every other component exists to stay out of its way.
 - **Do** route every color through a token in `globals.css`; reuse an
   existing role before adding one.
 - **Do** keep the violet focus language identical everywhere: 2px outline
-  on bare elements, ring-ring/50 on primitives, violet accent in the grid.
+  on bare elements, a thin `--ring` border or ring on primitives, violet
+  accent in the grid.
 - **Do** pair every meaning-carrying hue with a text label, position, or
   border so meaning survives color-blindness ("Aff" text next to the blue
   dot, never the dot alone).

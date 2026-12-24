@@ -95,13 +95,13 @@ Requires [Node.js](https://nodejs.org/) and npm.
 
 ```bash
 npm install
-npm run dev        # start the local web app at http://localhost:3000
+npm run dev        # start the local web app at http://localhost:1280
 ```
 
 ### Desktop app
 
 The desktop build (via [Tauri](https://tauri.app/)) is the preferred way to run
-ebb.
+ebb. It also requires [Rust](https://rustup.rs/) 1.91 or later.
 
 ```bash
 npm run desktop:dev      # run the desktop app against a live dev server

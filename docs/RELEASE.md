@@ -43,15 +43,15 @@ Neither path sends a flow anywhere the user did not choose.
 
 ## 2. Versioning
 
-A release is one semver that must move in lockstep across four files, edited by
-hand:
+A release is one semver that must move in lockstep across five files:
 
 - `package.json` -> `version`
+- `package-lock.json` -> refresh with `npm install --package-lock-only`
 - `src-tauri/tauri.conf.json` -> `version`
 - `src-tauri/Cargo.toml` -> `version`
 - `src-tauri/Cargo.lock` -> refresh with `cargo update -p ebb --manifest-path src-tauri/Cargo.toml`
 
-Then commit all four, tag `vX.Y.Z`, and push with `git push --follow-tags`.
+Then commit all five, tag `vX.Y.Z`, and push with `git push --follow-tags`.
 **The pushed tag is what triggers the desktop release** (section 6).
 
 ## 3. Continuous integration (`.github/workflows/ci.yml`)
@@ -60,7 +60,7 @@ Runs on every push to `main` and every PR. Four parallel jobs, all on
 `ubuntu-22.04`:
 
 - **`test`** - `npm ci --no-audit -> npm test`. Gates all logic, including the
-  pure update-policy tests in `src/lib/update/*.test.ts`.
+  pure update-policy tests in `test/lib/update/`.
 - **`web`** - `npm ci --no-audit -> npm run lint -> npm run build`. Separate from
   `test` so the slowest step does not hold up the other two.
 - **`desktop`** - `cargo check -> cargo test`. It needs no web build: with
@@ -175,9 +175,11 @@ Full procedure and one-time signing-key setup: [`desktop/releasing.md`](desktop/
   (`TAURI_SIGNING_PRIVATE_KEY`, `..._PASSWORD`). Lose the private key and you can
   never sign updates again.
 - **OS code signing (Apple Developer ID / Windows Authenticode) - deferred but
-  pre-wired.** `release.yml` already declares the empty `APPLE_*` secret slots;
-  populate them to enable notarized signing with no workflow changes. Until
-  then, beta builds are unsigned and users do a one-time trust step
+  pre-wired.** `release.yml` names the `APPLE_*` keys in a comment and does not
+  wire them, because an unset secret arrives as an empty variable and the
+  bundler then fails trying to sign with it. To enable notarized signing, add
+  the secrets and those env keys together. Until then, beta builds are
+  unsigned and users do a one-time trust step
   ([`desktop/manual-trust.md`](desktop/manual-trust.md)).
 
 ## 8. How users update
@@ -190,10 +192,10 @@ the signed artifact in the background, and installs it **only when the user
 says so**:
 
 - Background checks are **opt-in** (off by default) and run on launch + every 6h
-  once enabled. "Check now" in Settings always works.
-- A staged update surfaces as a subtle "Update ready - Restart" chip
-  (`UpdateChip`); clicking installs and relaunches. It never nags mid-round and
-  never applies on its own.
+  once enabled. "Check for updates" in Settings always works.
+- A staged update surfaces as a subtle chip that names the version and offers
+  Install (`UpdateChip`); clicking installs and relaunches. It never
+  nags mid-round and never applies on its own.
 - Installing first writes the open flow. If that write fails, the update is
   abandoned and the round stays on screen.
 
@@ -220,8 +222,8 @@ Blocking before the first real release:
 
 Ships fine for beta, worth doing after:
 
-- [ ] Enable OS code signing (secrets already slotted) to drop the manual-trust
-      step for macOS/Windows users.
+- [ ] Enable OS code signing (section 7) to drop the manual-trust step for
+      macOS/Windows users.
 - [ ] Consider a `pub_date`-based minimum age so a bad publish can't auto-apply
       instantly.
 
@@ -231,7 +233,8 @@ Ships fine for beta, worth doing after:
 # From a clean main with CI green, set VERSION=X.Y.Z, then by hand:
 # - edit `version` in package.json, src-tauri/tauri.conf.json, src-tauri/Cargo.toml
 cargo update -p ebb --manifest-path src-tauri/Cargo.toml   # refresh Cargo.lock
-git commit -am "$VERSION" && git tag -s "v$VERSION" -m "v$VERSION"
+npm install --package-lock-only   # refresh package-lock.json
+git commit -am "Release v$VERSION" && git tag -s "v$VERSION" -m "v$VERSION"
 git push --follow-tags
 # -> release.yml builds every platform plus the portable Windows executable
 #    into a draft GitHub Release, publishes it once every platform succeeds,

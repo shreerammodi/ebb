@@ -10,7 +10,7 @@ Competitive debaters and judges flowing rounds in real time. They are at a
 laptop mid-round, under time pressure, often typing while listening to a speech.
 The job to be done is capturing arguments, responses, and their relationships
 fast and accurately, then reviewing or exporting the flow afterward. Secondary
-context: prepping and organizing past flows from the dashboard between rounds.
+context: prepping and reopening past flows from the start screen between rounds.
 
 ## Product Purpose
 
