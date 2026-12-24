@@ -6,7 +6,8 @@ import { useState } from "react";
 import { Tip } from "@/components/ui/tooltip";
 import { useFlowStore } from "@/lib/store/useFlowStore";
 
-import RfdEditor, { RfdModeTabs, type RfdMode } from "./RfdEditor";
+import RfdEditorLoader from "./RfdEditorLoader";
+import { RfdModeTabs, type RfdMode } from "./RfdModeTabs";
 
 export default function RfdDrawer() {
     const setRfdOpen = useFlowStore((s) => s.setRfdOpen);
@@ -62,7 +63,7 @@ export default function RfdDrawer() {
                     </Tip>
                 </div>
             </div>
-            <RfdEditor mode={mode} />
+            <RfdEditorLoader mode={mode} />
         </section>
     );
 }

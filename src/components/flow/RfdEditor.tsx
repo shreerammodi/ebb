@@ -10,14 +10,13 @@ import { githubLight } from "@fsegurai/codemirror-theme-github-light";
 import { vim } from "@replit/codemirror-vim";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { segmentedTabClass } from "@/components/ui/segmented-tab";
 import { focusActiveHot } from "@/lib/grid/hotInstance";
 import { makeCellCompletionSource } from "@/lib/rfd/cellCompletion";
 import { renderRfdHtml } from "@/lib/rfd/markdown";
 import { authoredPeerNotes } from "@/lib/rfd/peerNotes";
 import { useFlowStore } from "@/lib/store/useFlowStore";
 
-export type RfdMode = "edit" | "preview";
+import type { RfdMode } from "./RfdModeTabs";
 
 /**
  * Structural tweaks over the GitHub theme, which owns the editor and the
@@ -86,43 +85,6 @@ function useIsDark(): boolean {
     return dark;
 }
 
-/** The Edit / Preview switch that sits in the header above an RfdEditor. */
-export function RfdModeTabs({
-    mode,
-    onChange,
-}: {
-    mode: RfdMode;
-    onChange: (mode: RfdMode) => void;
-}) {
-    return (
-        <div
-            role="tablist"
-            aria-label="RFD view"
-            className="border-border flex overflow-hidden rounded-md border text-[12px]"
-        >
-            <button
-                type="button"
-                role="tab"
-                aria-selected={mode === "edit"}
-                onClick={() => onChange("edit")}
-                className={segmentedTabClass(mode === "edit")}
-            >
-                Edit
-            </button>
-            <button
-                type="button"
-                role="tab"
-                aria-selected={mode === "preview"}
-                data-testid="rfd-preview-toggle"
-                onClick={() => onChange("preview")}
-                className={segmentedTabClass(mode === "preview")}
-            >
-                Preview
-            </button>
-        </div>
-    );
-}
-
 /**
  * The owner's RFD as a markdown editor, or in preview as rendered markdown
  * with every peer's notes after it. Renders as two flex children, so the
@@ -130,12 +92,16 @@ export function RfdModeTabs({
  *
  * Only one may be mounted at a time: each reads the notes once, at mount,
  * and a second would never see what the first typed.
+ *
+ * `takeFocus` is read once, at mount. Mount it through RfdEditorLoader, which
+ * keeps CodeMirror out of the scripts the editor route waits on.
  */
-export default function RfdEditor({ mode }: { mode: RfdMode }) {
+export default function RfdEditor({ mode, takeFocus }: { mode: RfdMode; takeFocus: boolean }) {
     const hostRef = useRef<HTMLDivElement>(null);
     const isDark = useIsDark();
     const rfdVim = useFlowStore((s) => s.rfdVim);
     const viewRef = useRef<EditorView | null>(null);
+    const takeFocusRef = useRef(takeFocus);
     // Swaps the GitHub light/dark theme in place without rebuilding the editor.
     const themeComp = useRef(new Compartment());
     // Swaps vim keybindings on/off in place without rebuilding the editor.
@@ -189,7 +155,9 @@ export default function RfdEditor({ mode }: { mode: RfdMode }) {
         viewRef.current = view;
         // Defer focus past the current keydown (the chord that opened the
         // editor) so the grid's focus handling cannot reclaim it.
-        const focusRaf = requestAnimationFrame(() => view.focus());
+        const focusRaf = requestAnimationFrame(() => {
+            if (takeFocusRef.current) view.focus();
+        });
         return () => {
             cancelAnimationFrame(focusRaf);
             view.destroy();

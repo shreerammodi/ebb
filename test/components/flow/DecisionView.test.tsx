@@ -1,13 +1,18 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import DecisionView from "@/components/flow/DecisionView";
+import { loadRfdEditor } from "@/components/flow/RfdEditorLoader";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { makeFlowRound, type FlowRound } from "@/lib/model/flow";
 import { useFlowStore } from "@/lib/store/useFlowStore";
 
 vi.mock("@/lib/grid/hotInstance", () => ({ focusActiveHot: vi.fn() }));
+
+beforeAll(async () => {
+    await loadRfdEditor();
+});
 
 function renderView() {
     return render(

@@ -16,6 +16,7 @@ import DecisionView from "./DecisionView";
 import InfoPanel from "./InfoPanel";
 import PrintView from "./PrintView";
 import RfdDrawer from "./RfdDrawer";
+import { usePreloadRfdEditor } from "./RfdEditorLoader";
 import RoundHeader from "./RoundHeader";
 import SheetRibbon from "./SheetRibbon";
 import SheetTitleBar from "./SheetTitleBar";
@@ -51,6 +52,7 @@ function SpeechTimeStatus() {
 
 export default function Workspace() {
     useKeymap();
+    usePreloadRfdEditor();
 
     const activeSheetId = useFlowStore((s) => s.activeSheetId);
     const splitSheetId = useFlowStore((s) => s.splitSheetId);

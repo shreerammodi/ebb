@@ -1,9 +1,10 @@
 import { EditorView } from "@codemirror/view";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
 
 import RfdDrawer from "@/components/flow/RfdDrawer";
+import { loadRfdEditor } from "@/components/flow/RfdEditorLoader";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { Contacts } from "@/lib/collab/contacts";
 import { focusActiveHot } from "@/lib/grid/hotInstance";
@@ -11,6 +12,10 @@ import { makeFlowRound } from "@/lib/model/flow";
 import { useFlowStore } from "@/lib/store/useFlowStore";
 
 vi.mock("@/lib/grid/hotInstance", () => ({ focusActiveHot: vi.fn() }));
+
+beforeAll(async () => {
+    await loadRfdEditor();
+});
 
 function renderDrawer() {
     return render(

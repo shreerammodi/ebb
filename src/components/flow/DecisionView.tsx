@@ -31,7 +31,8 @@ import {
 import { DECISION_RFD_WIDTH_MIN as RFD_MIN_WIDTH, useFlowStore } from "@/lib/store/useFlowStore";
 import { cn } from "@/lib/utils";
 
-import RfdEditor, { RfdModeTabs, type RfdMode } from "./RfdEditor";
+import RfdEditorLoader from "./RfdEditorLoader";
+import { RfdModeTabs, type RfdMode } from "./RfdModeTabs";
 
 /** Column widths in px: a cross-ex sheet carries a pair per period, so its columns run narrower. */
 const FLOW_COL_WIDTH = 200;
@@ -347,7 +348,7 @@ function RfdPanel() {
                 </div>
             </div>
             <div className="flex min-h-0 min-w-0 flex-col">
-                <RfdEditor mode={mode} />
+                <RfdEditorLoader mode={mode} />
             </div>
         </section>
     );
