@@ -41,6 +41,8 @@ const NO_FLASH_THEME_SCRIPT = `
 })();
 `;
 
+// Only the two families the interface itself is set in are preloaded. The rest
+// are flow fonts, and applyFlowFont fetches the one a debater picked.
 const commitMono = localFont({
     src: [
         {
@@ -93,6 +95,7 @@ const dmSans = localFont({
     ],
     variable: "--font-dm-sans",
     display: "swap",
+    preload: false,
 });
 
 const ibmPlexSans = localFont({
@@ -120,6 +123,7 @@ const ibmPlexSans = localFont({
     ],
     variable: "--font-ibm-plex-sans",
     display: "swap",
+    preload: false,
 });
 
 const ibmPlexMono = localFont({
@@ -147,6 +151,7 @@ const ibmPlexMono = localFont({
     ],
     variable: "--font-ibm-plex-mono",
     display: "swap",
+    preload: false,
 });
 
 const cabin = localFont({
@@ -174,6 +179,7 @@ const cabin = localFont({
     ],
     variable: "--font-cabin",
     display: "swap",
+    preload: false,
 });
 
 const lato = localFont({
@@ -191,6 +197,7 @@ const lato = localFont({
     ],
     variable: "--font-lato",
     display: "swap",
+    preload: false,
 });
 
 const openSans = localFont({
@@ -218,6 +225,7 @@ const openSans = localFont({
     ],
     variable: "--font-open-sans",
     display: "swap",
+    preload: false,
 });
 
 const pretendard = localFont({
@@ -273,6 +281,7 @@ const geistSans = localFont({
     ],
     variable: "--font-geist-sans",
     display: "swap",
+    preload: false,
 });
 
 export const metadata: Metadata = {

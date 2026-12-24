@@ -27,6 +27,7 @@ import { getReplica, recordOps } from "@/lib/collab/replica";
 import { rowOfIdentity, type CellRef } from "@/lib/collab/selection";
 import { openSpanOps, replaceSpanOps } from "@/lib/collab/spanOps";
 import { executeCommand } from "@/lib/commands/commands";
+import { loadFlowFont } from "@/lib/fonts/applyFlowFont";
 import { shiftMetaDown, type PasteShift } from "@/lib/grid/cellShift";
 import { applyClip, clipMatches, holdClip, type CopyRange } from "@/lib/grid/clipMeta";
 import {
@@ -671,6 +672,22 @@ export default memo(function HotGrid({ sheetId, pane }: { sheetId: string; pane:
             mountedRef.current = false;
         };
     }, []);
+
+    // Row heights are measured from laid-out text, so a flow font that arrives
+    // after the sheet leaves every row sized for the fallback.
+    const flowFont = useFlowStore((s) => s.flowFont);
+    useEffect(() => {
+        let current = true;
+        void loadFlowFont(flowFont).then((fetched) => {
+            const hot = hotRef.current?.hotInstance;
+            if (!current || !fetched || !hot) return;
+            hot.getPlugin("autoRowSize").recalculateAllRowsHeight();
+            hot.render();
+        });
+        return () => {
+            current = false;
+        };
+    }, [flowFont]);
 
     const afterInit = useCallback(function (this: Handsontable) {
         alignHeaderUnderZoom(this);

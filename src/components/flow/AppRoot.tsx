@@ -11,7 +11,7 @@ import { resumeSession } from "@/lib/collab/runtime";
 import { flowRouteFor } from "@/lib/commands/flowNav";
 import { reportOpenPath } from "@/lib/commands/windowCommands";
 import { errorMessage } from "@/lib/errorMessage";
-import { applyFlowFont } from "@/lib/fonts/applyFlowFont";
+import { applyFlowFont, loadFlowFont } from "@/lib/fonts/applyFlowFont";
 import { serializeFlow } from "@/lib/persistence/flowFile";
 import { basename } from "@/lib/persistence/flowPaths";
 import { attachFlowAutosave, noteOpened, readFlowAt } from "@/lib/persistence/flowSession";
@@ -43,6 +43,8 @@ export default function AppRoot() {
 
     useEffect(() => {
         applyFlowFont(flowFont);
+        // Started here so it runs alongside the grid chunk and the file read.
+        void loadFlowFont(flowFont);
     }, [flowFont]);
 
     useEffect(() => {
