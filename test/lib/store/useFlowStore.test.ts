@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { knownRoundPeers, rememberRoundPeers } from "@/lib/collab/roundPeers";
 import { gridWidth, padGrid, trimGrid } from "@/lib/grid/codec";
 import { columnsForFlowSheet } from "@/lib/grid/flowColumns";
-import { makeFlowRound, makeFlowSheet } from "@/lib/model/flow";
+import { makeFlowRound } from "@/lib/model/flow";
 import { focusedSheetId, useFlowStore } from "@/lib/store/useFlowStore";
 
 function loadFresh() {

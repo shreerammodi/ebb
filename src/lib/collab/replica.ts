@@ -19,7 +19,7 @@ import { projectDoc, seedDoc, seedSheet } from "./doc";
 import { sheetDigest } from "./hash";
 import { applyOps, type CollabOp } from "./ops";
 import { createClock, ORIGIN_STAMP, type Clock } from "./stamp";
-import type { CollabDoc, CollabSheet } from "./types";
+import type { CollabDoc } from "./types";
 
 interface Live {
     doc: CollabDoc;

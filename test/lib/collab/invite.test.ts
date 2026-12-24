@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import type { Contacts } from "@/lib/collab/contacts";
 import { inviteFrom, inviteToastFor, shouldAnnounceInvite } from "@/lib/collab/invite";

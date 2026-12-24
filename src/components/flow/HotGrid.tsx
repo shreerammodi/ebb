@@ -110,7 +110,7 @@ import { breakEmptiedLinks, REMOTE_WRITE, type GridChange } from "@/lib/grid/sta
 import { alignHeaderUnderZoom } from "@/lib/grid/zoomedHeader";
 import { effectiveKeymap } from "@/lib/keymap/effective";
 import { resolveCommand } from "@/lib/keymap/resolve";
-import type { CellMeta, CellSource, FlowSheet } from "@/lib/model/flow";
+import type { CellMeta, CellSource } from "@/lib/model/flow";
 import { textWordCount } from "@/lib/speechTime";
 import { useCollabStore } from "@/lib/store/useCollabStore";
 import { useFlowStore, ZOOM_STEP } from "@/lib/store/useFlowStore";

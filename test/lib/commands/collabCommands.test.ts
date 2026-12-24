@@ -42,7 +42,6 @@ vi.mock("@/lib/collab/peerLink", async (importOriginal) => ({
 
 import { createMemoryNet, type MemoryNet } from "@/lib/collab/peerLinkMemory";
 import { endSession } from "@/lib/collab/runtime";
-import { parseTicket } from "@/lib/collab/ticket";
 import {
     runEnd,
     runInvite,

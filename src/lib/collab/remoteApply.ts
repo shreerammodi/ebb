@@ -8,7 +8,7 @@
  * is mid-speech and cannot afford to be moved.
  */
 
-import { modelCol, type ModelCol } from "@/lib/grid/colSpace";
+import type { ModelCol } from "@/lib/grid/colSpace";
 
 import { liveCells, sheetWidth } from "./doc";
 import { followSelection, selectionIdentity, type CellRef } from "./selection";

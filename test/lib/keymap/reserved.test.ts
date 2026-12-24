@@ -1,7 +1,6 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 
 import { reservedChords } from "@/lib/keymap/reserved";
-import { isMacPlatform } from "@/lib/platform";
 
 describe("reservedChords", () => {
     const originalNavigator = globalThis.navigator;
