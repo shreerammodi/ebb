@@ -80,7 +80,8 @@ describe("MigrationDialog", () => {
     it("migrates into a folder chosen from the prompt", async () => {
         await seedDb([makeFlowRound({})]);
         fs.nextDirectory = "/Volumes/usb/rounds";
-        render(<MigrationDialog onMigrated={vi.fn()} />);
+        const onMigrated = vi.fn();
+        render(<MigrationDialog onMigrated={onMigrated} />);
         await screen.findByTestId("migration-dialog");
 
         await userEvent.click(screen.getByTestId("migration-choose-folder"));
@@ -89,11 +90,11 @@ describe("MigrationDialog", () => {
         );
         await userEvent.click(screen.getByTestId("migration-move"));
 
-        await waitFor(() =>
-            expect([...fs.files.keys()].some((p) => p.startsWith("/Volumes/usb/rounds/"))).toBe(
-                true,
-            ),
-        );
+        // The files land before the old database is dropped and the marker is
+        // set, so a test that stops at the files leaves the rest of the move to
+        // run against the next test's database.
+        await waitFor(() => expect(onMigrated).toHaveBeenCalled());
+        expect([...fs.files.keys()].some((p) => p.startsWith("/Volumes/usb/rounds/"))).toBe(true);
         // The choice sticks as the setting, so new flows go there too.
         expect(useFlowStore.getState().flowsDir).toBe("/Volumes/usb/rounds");
     });
