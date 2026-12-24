@@ -1,8 +1,8 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { hydrateRoot } from "react-dom/client";
+import { hydrateRoot, type Root } from "react-dom/client";
 import { renderToString } from "react-dom/server";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { makeFlowRound } from "@/lib/model/flow";
 import { serializeFlow } from "@/lib/persistence/flowFile";
@@ -272,10 +272,18 @@ describe("joining with a code from the start screen", () => {
         host.innerHTML = html;
         document.body.append(host);
         const recovered: string[] = [];
+        let root!: Root;
         await act(async () => {
-            hydrateRoot(host, <StartScreen />, {
+            root = hydrateRoot(host, <StartScreen />, {
                 onRecoverableError: (err) => recovered.push(String(err)),
             });
+        });
+        // Testing Library only cleans up what its own render mounted. Left up,
+        // this screen keeps answering queries and window keydowns in the tests
+        // that run after it.
+        onTestFinished(async () => {
+            await act(async () => root.unmount());
+            host.remove();
         });
 
         expect(recovered).toEqual([]);
