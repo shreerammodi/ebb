@@ -82,9 +82,19 @@ jobs:
             # cargo audit fails on vulnerabilities and only warns on
             # unmaintained/unsound, which is why `--deny warnings` is absent: the
             # GTK3 bindings WebKitGTK pulls in on Linux carry 18 such warnings
-            # that nothing in this repo can clear. The version is pinned and
-            # `--locked` so the gate itself cannot drift under us.
+            # that nothing in this repo can clear. The binary is the RustSec
+            # project's own release build, since compiling it takes longer than
+            # everything else in this job. The version and its sha256 are pinned
+            # together so the gate itself cannot drift under us.
             - name: Audit the Cargo lock file
+              env:
+                  VERSION: 0.22.2
+                  SHA256: 7fb9497f8594b389e5fce5ef9b92db08432996895b2e0c5a0167a69ed445c428
               run: |
-                  cargo install cargo-audit --locked --version 0.22.2
-                  cargo audit --file src-tauri/Cargo.lock
+                  set -euo pipefail
+                  name="cargo-audit-x86_64-unknown-linux-musl-v$VERSION"
+                  curl -sSfL --retry 3 -o "$RUNNER_TEMP/$name.tgz" \
+                    "https://github.com/rustsec/rustsec/releases/download/cargo-audit%2Fv$VERSION/$name.tgz"
+                  echo "$SHA256  $RUNNER_TEMP/$name.tgz" | sha256sum --check
+                  tar -xzf "$RUNNER_TEMP/$name.tgz" -C "$RUNNER_TEMP"
+                  "$RUNNER_TEMP/$name/cargo-audit" audit --file src-tauri/Cargo.lock
