@@ -44,34 +44,9 @@ const NO_FLASH_THEME_SCRIPT = `
 const commitMono = localFont({
     src: [
         {
-            path: "./fonts/commit-mono/commit-mono-latin-200-normal.woff2",
-            weight: "200",
-            style: "normal",
-        },
-        {
-            path: "./fonts/commit-mono/commit-mono-latin-200-italic.woff2",
-            weight: "200",
-            style: "italic",
-        },
-        {
-            path: "./fonts/commit-mono/commit-mono-latin-300-normal.woff2",
-            weight: "300",
-            style: "normal",
-        },
-        {
-            path: "./fonts/commit-mono/commit-mono-latin-300-italic.woff2",
-            weight: "300",
-            style: "italic",
-        },
-        {
             path: "./fonts/commit-mono/commit-mono-latin-400-normal.woff2",
             weight: "400",
             style: "normal",
-        },
-        {
-            path: "./fonts/commit-mono/commit-mono-latin-400-italic.woff2",
-            weight: "400",
-            style: "italic",
         },
         {
             path: "./fonts/commit-mono/commit-mono-latin-500-normal.woff2",
@@ -79,29 +54,14 @@ const commitMono = localFont({
             style: "normal",
         },
         {
-            path: "./fonts/commit-mono/commit-mono-latin-500-italic.woff2",
-            weight: "500",
-            style: "italic",
-        },
-        {
             path: "./fonts/commit-mono/commit-mono-latin-600-normal.woff2",
             weight: "600",
             style: "normal",
         },
         {
-            path: "./fonts/commit-mono/commit-mono-latin-600-italic.woff2",
-            weight: "600",
-            style: "italic",
-        },
-        {
             path: "./fonts/commit-mono/commit-mono-latin-700-normal.woff2",
             weight: "700",
             style: "normal",
-        },
-        {
-            path: "./fonts/commit-mono/commit-mono-latin-700-italic.woff2",
-            weight: "700",
-            style: "italic",
         },
     ],
     variable: "--font-commit-mono",
@@ -114,11 +74,6 @@ const dmSans = localFont({
             path: "./fonts/dm-sans/dm-sans-latin-400-normal.woff2",
             weight: "400",
             style: "normal",
-        },
-        {
-            path: "./fonts/dm-sans/dm-sans-latin-400-italic.woff2",
-            weight: "400",
-            style: "italic",
         },
         {
             path: "./fonts/dm-sans/dm-sans-latin-500-normal.woff2",
@@ -148,11 +103,6 @@ const ibmPlexSans = localFont({
             style: "normal",
         },
         {
-            path: "./fonts/ibm-plex-sans/ibm-plex-sans-400-italic.woff2",
-            weight: "400",
-            style: "italic",
-        },
-        {
             path: "./fonts/ibm-plex-sans/ibm-plex-sans-500-normal.woff2",
             weight: "500",
             style: "normal",
@@ -178,11 +128,6 @@ const ibmPlexMono = localFont({
             path: "./fonts/ibm-plex-mono/ibm-plex-mono-latin-400-normal.woff2",
             weight: "400",
             style: "normal",
-        },
-        {
-            path: "./fonts/ibm-plex-mono/ibm-plex-mono-latin-400-italic.woff2",
-            weight: "400",
-            style: "italic",
         },
         {
             path: "./fonts/ibm-plex-mono/ibm-plex-mono-latin-500-normal.woff2",
@@ -212,11 +157,6 @@ const cabin = localFont({
             style: "normal",
         },
         {
-            path: "./fonts/cabin/cabin-latin-400-italic.woff2",
-            weight: "400",
-            style: "italic",
-        },
-        {
             path: "./fonts/cabin/cabin-latin-500-normal.woff2",
             weight: "500",
             style: "normal",
@@ -244,11 +184,6 @@ const lato = localFont({
             style: "normal",
         },
         {
-            path: "./fonts/lato/lato-latin-400-italic.woff2",
-            weight: "400",
-            style: "italic",
-        },
-        {
             path: "./fonts/lato/lato-latin-700-normal.woff2",
             weight: "700",
             style: "normal",
@@ -264,11 +199,6 @@ const openSans = localFont({
             path: "./fonts/open-sans/open-sans-latin-400-normal.woff2",
             weight: "400",
             style: "normal",
-        },
-        {
-            path: "./fonts/open-sans/open-sans-latin-400-italic.woff2",
-            weight: "400",
-            style: "italic",
         },
         {
             path: "./fonts/open-sans/open-sans-latin-500-normal.woff2",
