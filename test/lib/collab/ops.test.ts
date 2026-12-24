@@ -50,6 +50,17 @@ describe("applyOp", () => {
         ]);
     });
 
+    it("leaves a column alone when a row opens below its last cell", () => {
+        // An empty column written once: every cell in it is this actor's, so
+        // a rank made with no neighbours falls among them.
+        const { doc, round, sheetId, ctx } = fixture();
+        const next = run(doc, ctx, [
+            { kind: "cellText", sheetId, col: 2, row: 1, text: "extend" },
+            { kind: "insertRow", sheetId, row: 4 },
+        ]);
+        expect(grid(next, round, sheetId).map((line) => line[2])).toEqual([null, "extend"]);
+    });
+
     it("grows a column when the grid writes past its last row", () => {
         const { doc, round, sheetId, ctx } = fixture();
         const next = applyOp(doc, { kind: "cellText", sheetId, col: 0, row: 3, text: "deep" }, ctx);

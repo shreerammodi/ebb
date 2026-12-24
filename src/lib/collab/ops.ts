@@ -205,6 +205,10 @@ function writeCell(
 
 function insertInColumn(draft: Draft, col: number, row: number, ctx: OpContext): void {
     const column = columnOf(draft, col);
+    // Past the last cell there is nothing to push down and no neighbour to
+    // rank against, and a rank made from neither lands among the cells above.
+    // A later write down there grows the column to reach it.
+    if (row > Math.min(column.live.length, MAX_ROWS)) return;
     const rank = freshRank(
         draft,
         column,
