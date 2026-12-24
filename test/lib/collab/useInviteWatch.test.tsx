@@ -35,7 +35,7 @@ vi.mock("@/lib/collab/peerLink", async (importOriginal) => ({
 
 import { createMemoryNet } from "@/lib/collab/peerLinkMemory";
 import { clearReplica } from "@/lib/collab/replica";
-import { currentSession, endSession, startForRound } from "@/lib/collab/runtime";
+import { currentSession, shutdownCollab, startForRound } from "@/lib/collab/runtime";
 import { useInviteWatch } from "@/lib/collab/useInviteWatch";
 import { toAppConfig } from "@/lib/config/configFile";
 import { makeFlowRound, type FlowRound } from "@/lib/model/flow";
@@ -74,7 +74,10 @@ beforeEach(async () => {
     // The watcher is desktop-only, and isDesktop() reads this global.
     (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {};
     binding = null;
-    await endSession();
+    // Not endSession, which re-syncs the invite watch: the switches still read
+    // as the last test left them, so that would bind an idle listener and carry
+    // it into this one.
+    await shutdownCollab();
     net.reset();
     clearReplica();
     useCollabStore.getState().reset();

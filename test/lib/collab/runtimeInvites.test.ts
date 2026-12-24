@@ -86,7 +86,10 @@ beforeEach(async () => {
     // startForRound asks collabLive(), so every route in this file needs a
     // shell to be offered at all. isDesktop() reads this global.
     (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {};
-    await endSession();
+    // Not endSession, which re-syncs the invite watch: the switches still read
+    // as the last test left them, so that would bind an idle listener and carry
+    // it into this one.
+    await shutdownCollab();
     net.reset();
     corners.length = 0;
     forgetJoined();
@@ -179,17 +182,10 @@ describe("the idle invite listener", () => {
     });
 
     it("lets go of a listener whose stop the shell refuses", async () => {
-        // beforeEach ends a session, which binds a listener again, so this
-        // starts from nothing bound before counting.
-        useFlowStore.setState({ collabEnabled: false });
-        await syncInviteWatch();
-        net.reset();
-
         transport.link = async (config) => {
             const link = await net.create(ME)(config);
             return { ...link, stop: () => Promise.reject(new Error("no shell")) };
         };
-        useFlowStore.setState({ collabEnabled: true });
         await syncInviteWatch();
         useFlowStore.setState({ collabEnabled: false });
         await expect(syncInviteWatch()).resolves.toBeUndefined();
@@ -484,16 +480,6 @@ describe("the grade an invitation carries", () => {
  * session ends" above, which is what gives the counts here their meaning.
  */
 describe("shutting collaboration down for a window that is closing", () => {
-    beforeEach(async () => {
-        // The outer beforeEach ends any session, which binds the idle listener
-        // again. Starting from nothing bound is what lets the recorder speak
-        // for the shutdown alone.
-        useFlowStore.setState({ collabListenEnabled: false });
-        await syncInviteWatch();
-        useFlowStore.setState({ collabListenEnabled: true });
-        net.reset();
-    });
-
     it("lets go of the idle listener and binds nothing back", async () => {
         await syncInviteWatch();
         expect(listens()).toBe(1);
@@ -559,14 +545,7 @@ describe("opening another flow while a session is live", () => {
  * assertions are what give the off cases their meaning.
  */
 describe("resuming a round that was shared before", () => {
-    beforeEach(async () => {
-        // The beforeEach above ends any session, which binds the idle listener
-        // again. Starting from nothing bound is what lets the recorder speak
-        // for the resume alone.
-        useFlowStore.setState({ collabListenEnabled: false });
-        await syncInviteWatch();
-        useFlowStore.setState({ collabListenEnabled: true });
-        net.reset();
+    beforeEach(() => {
         rememberRoundPeers(round.id, ["sam"]);
     });
 
