@@ -2,17 +2,20 @@
  * Coerce a flow-sheet title into a legal, unique Excel tab name. Excel rejects
  * the characters : \ / ? * [ ], caps names at 31 chars, and requires names to
  * be unique case-insensitively across the workbook - any violation triggers the
- * "Worksheet properties" repair dialog. `used` holds the lowercased names already
- * taken; the chosen name is added to it so callers stay collision-free.
+ * "Worksheet properties" repair dialog. It also reserves "History" and refuses
+ * a quote at either end, and ExcelJS throws on both. `used` holds the lowercased
+ * names already taken; the chosen name is added to it so callers stay
+ * collision-free.
  */
 export function safeSheetName(title: string, used: Set<string>): string {
     let base = (title ?? "")
         .replace(/[:\\/?*\[\]]/g, " ")
         .replace(/\s+/g, " ")
-        .replace(/^'+|'+$/g, "")
-        .trim();
+        .replace(/^[\s']+/, "")
+        .slice(0, 31)
+        .replace(/[\s']+$/, "");
     if (!base) base = "Sheet";
-    if (base.length > 31) base = base.slice(0, 31).trim();
+    if (base.toLowerCase() === "history") base += " sheet";
 
     let name = base;
     let n = 2;

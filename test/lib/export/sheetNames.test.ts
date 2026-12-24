@@ -1,3 +1,4 @@
+import ExcelJS from "exceljs";
 import { describe, expect, it } from "vitest";
 
 import { safeSheetName } from "@/lib/export/sheetNames";
@@ -23,6 +24,18 @@ describe("safeSheetName", () => {
         expect(first).toBe("Politics DA");
         expect(second).toBe("politics da (2)");
         expect(third).toBe("Politics DA (3)");
+    });
+
+    it("only ever produces a name the workbook accepts", () => {
+        // A name ExcelJS refuses throws, and the export writes nothing at all.
+        // Excel reserves "History" in any case.
+        const used = new Set<string>();
+        const workbook = new ExcelJS.Workbook();
+        for (const title of ["History", "history", "' 'quoted", "a".repeat(30) + "'s link"]) {
+            const name = safeSheetName(title, used);
+            expect(name.toLowerCase()).not.toBe("history");
+            expect(() => workbook.addWorksheet(name)).not.toThrow();
+        }
     });
 
     it("falls back to Sheet for an empty title", () => {
