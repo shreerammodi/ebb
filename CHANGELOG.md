@@ -7,6 +7,8 @@ format, and this project obeys [Semantic Versioning](https://semver.org/spec/v2.
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-24
+
 ### Added
 
 - **Insert previous speech's argument number (Meta+Shift+Enter,
@@ -26,9 +28,49 @@ format, and this project obeys [Semantic Versioning](https://semver.org/spec/v2.
 - **More setting descriptions are trimmed.** Default zoom and Bold cells no
   longer carry a line that repeats the title, and Insert paste and Append mode
   are worded more briefly.
+- **A flow opens with less to load.** The flow page loads about a third less
+  code up front. The notes editor loads once the flow is up, and a flow font
+  other than the default loads when it is chosen.
 
 ### Fixed
 
+- **A round saves after you add a line to a CardMirror document.** With Push
+  edits to CardMirror on, typing a line between two cells that came from
+  CardMirror made ebb refuse every later save of that round, including the
+  recovery copy.
+- **The recovery copy is there when a save fails.** Clearing the copy from one
+  save could remove the one the next save had just written, so if that save
+  failed, the newest changes were in neither place.
+- **A deeply nested note no longer blanks the round.** A reason for decision or
+  a partner's note with thousands of nested quote marks left the window empty
+  each time the round was opened. It now shows as plain text.
+- **Undo, moves, and insert pastes reach your partner whole.** In a shared
+  round, undoing a deleted row left blank cells on the partner's side, moving
+  cells or undoing an insert could put highlights on the wrong ones, and an
+  insert paste could drop text that matched what it pushed down. The next sync
+  then brought the damage back to you.
+- **Undoing a deleted sheet in a shared round keeps it.** Once a partner had
+  seen the delete, the restored sheet disappeared again on both sides with
+  everything on it.
+- **Inserting a row below the end of a column leaves that column alone.** In a
+  shared round it could push a partner's text in that column down a row.
+- **A cleared vote or date stays cleared in a shared round.** The old value came
+  back with the next sync.
+- **A split never shows the same sheet twice after a partner deletes one.** Both
+  panes could land on one sheet, and each then saved over the other.
+- **Moving a cell keeps its link to CardMirror.** After a move, or one cancelled
+  with Escape, Jump to source and Push edits to CardMirror could act on the
+  wrong card.
+- **Undoing a deleted sheet cannot add it to another round.** Pressing Undo
+  after opening a different flow put the sheet in that one.
+- **Export to Excel accepts any sheet name.** A sheet called History, or a long
+  name cut off at an apostrophe, made the whole export fail.
+- **A flow named after a Windows device is renamed properly.** A name such as
+  Com1.round still pointed at the device instead of a file.
+- **A mistyped font or shortcut in `config.toml` no longer breaks settings.**
+  Certain words, such as "constructor", stopped settings from saving or the
+  menu from updating.
+- **A malformed message from a partner no longer stops a round from syncing.**
 - **A very large round can be shared.** Past roughly 9,000 cells typed in a
   session, the round no longer fit in one message and the connection dropped
   each time a partner tried to join. Partners should update too: 1.9.2 and
@@ -49,6 +91,12 @@ format, and this project obeys [Semantic Versioning](https://semver.org/spec/v2.
 - **The arrow that shows a collapsed sheet list points toward it.** With the
   sheet list at the top, the arrow beside the sheet name pointed up; it now
   points down, and up for a list at the bottom.
+
+### Security
+
+- **Three libraries in the desktop app are updated.** curve25519-dalek 5.1.0
+  and url 2.5.9, which shared editing uses, fix RUSTSEC-2026-0620 and
+  RUSTSEC-2026-0592, and cookie 0.18.4 fixes RUSTSEC-2026-0594.
 
 ## [1.9.2] - 2026-12-10
 
@@ -1261,7 +1309,8 @@ flow one round together without a server of ours in the middle.
 
 - Initial tagged release.
 
-[Unreleased]: https://github.com/shreerammodi/ebb/compare/v1.9.2...HEAD
+[Unreleased]: https://github.com/shreerammodi/ebb/compare/v1.10.0...HEAD
+[1.10.0]: https://github.com/shreerammodi/ebb/compare/v1.9.2...v1.10.0
 [1.9.2]: https://github.com/shreerammodi/ebb/compare/v1.9.1...v1.9.2
 [1.9.1]: https://github.com/shreerammodi/ebb/compare/v1.9.0...v1.9.1
 [1.9.0]: https://github.com/shreerammodi/ebb/compare/v1.8.1...v1.9.0
