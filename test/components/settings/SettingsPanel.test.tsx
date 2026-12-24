@@ -322,8 +322,12 @@ describe("SettingsPanel", () => {
         it("calls setFlowFont when a different font is chosen", async () => {
             useFlowStore.getState().setFlowFont("commit-mono");
             renderSettingsPanel();
-            await userEvent.click(screen.getByTestId("flow-font-select"));
-            await userEvent.click(await screen.findByTestId("flow-font-plex-sans"));
+            const select = screen.getByTestId("flow-font-select");
+            await userEvent.click(select);
+            // Focusing the trigger mounts the options a frame before the popup
+            // opens, and they take no pointer until it does.
+            await waitFor(() => expect(select).toHaveAttribute("aria-expanded", "true"));
+            await userEvent.click(screen.getByTestId("flow-font-plex-sans"));
             expect(useFlowStore.getState().flowFont).toBe("plex-sans");
         });
 
