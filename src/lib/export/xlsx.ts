@@ -138,7 +138,9 @@ export async function saveXlsx(
     contacts: Contacts = {},
     docPath?: string | null,
 ): Promise<void> {
-    const { default: ExcelJS } = await import("exceljs");
+    // The bare bundle is the library without its core-js polyfills, all of them
+    // for features every engine that can run this build already has.
+    const { default: ExcelJS } = await import("exceljs/dist/exceljs.bare.min.js");
     const workbook = new ExcelJS.Workbook();
     fillWorkbook(workbook, round, contacts);
     const out = await workbook.xlsx.writeBuffer();
