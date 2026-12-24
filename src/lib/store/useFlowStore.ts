@@ -1004,8 +1004,14 @@ export const useFlowStore = create<FlowStore>()((set, get) => ({
         set({ round: touch({ ...round, scouting: { ...round.scouting, ...patch } }) });
         // Flattened, so a nested patch lands as scouting.decision.vote rather
         // than as one register holding the whole decision object.
+        // A field set to undefined is one the debater cleared, and it is sent
+        // as null: flattening skips undefined, and a partner's copy would put
+        // the old value back.
+        const cleared: unknown = JSON.parse(
+            JSON.stringify(patch, (_key, value: unknown) => (value === undefined ? null : value)),
+        );
         const leaves: Record<string, Json> = {};
-        flattenLeaves(patch, "scouting", leaves);
+        flattenLeaves(cleared, "scouting", leaves);
         for (const [path, value] of Object.entries(leaves)) {
             recordOp({ kind: "roundField", path, value });
         }

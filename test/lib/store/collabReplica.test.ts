@@ -158,4 +158,19 @@ describe("an edit a partner has already heard about", () => {
         const { activeSheetId, round: mine } = useFlowStore.getState();
         expect(mine!.sheets.map((s) => s.id)).toContain(activeSheetId);
     });
+
+    it("keeps a vote and a date cleared", () => {
+        const { store, sync } = shared();
+        store.setScouting({ date: "2026-12-01", decision: { vote: "aff", rfd: "turns case" } });
+        sync();
+
+        store.setScouting({ date: undefined, decision: { vote: undefined, rfd: "turns case" } });
+        const theirs = sync();
+
+        for (const { scouting } of [theirs, useFlowStore.getState().round!]) {
+            expect(scouting.date ?? null).toBeNull();
+            expect(scouting.decision?.vote ?? null).toBeNull();
+            expect(scouting.decision?.rfd).toBe("turns case");
+        }
+    });
 });
