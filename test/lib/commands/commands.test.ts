@@ -47,6 +47,7 @@ beforeEach(() => {
         sidebarCollapsed: false,
         renamingSheetId: null,
         sheetRange: null,
+        workspaceView: "flow",
     });
 });
 
