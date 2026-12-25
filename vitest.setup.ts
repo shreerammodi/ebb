@@ -66,6 +66,28 @@ if (typeof window !== "undefined" && !window.IntersectionObserver) {
     } as unknown as typeof window.IntersectionObserver;
 }
 
+// Handsontable reads its theme variables off one computed style it holds per
+// grid, and caches only the ones that resolve. The theme's CSS file is not
+// loaded under test, so the row height variables never do, and jsdom walks the
+// whole cascade for each of the two million reads a full run makes. Remember a
+// miss for as long as that computed style is held: Handsontable takes a new one
+// whenever it changes theme or drops its own cache.
+if (typeof window !== "undefined") {
+    const misses = new WeakMap<CSSStyleDeclaration, Set<string>>();
+    const read = window.CSSStyleDeclaration.prototype.getPropertyValue;
+    window.CSSStyleDeclaration.prototype.getPropertyValue = function (property) {
+        if (!property.startsWith("--ht-")) return read.call(this, property);
+        const missed = misses.get(this);
+        if (missed?.has(property)) return "";
+        const value = read.call(this, property);
+        if (value === "") {
+            if (missed) missed.add(property);
+            else misses.set(this, new Set([property]));
+        }
+        return value;
+    };
+}
+
 // Base UI Select calls these during pointer interaction and keyboard
 // navigation; jsdom implements neither.
 if (typeof window !== "undefined") {
