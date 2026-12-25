@@ -56,6 +56,10 @@ jobs:
             - uses: swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
               with:
                   workspaces: "./src-tauri -> target"
+                  # A cache saved by a pull request can be restored only by that
+                  # pull request, and at over a gigabyte each they push main's
+                  # out of the repository's quota. Pull requests restore main's.
+                  save-if: ${{ github.event_name != 'pull_request' }}
             - name: Install Linux dependencies
               run: |
                   sudo apt-get update
