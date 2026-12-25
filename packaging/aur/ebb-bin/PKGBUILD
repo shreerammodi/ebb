@@ -8,7 +8,7 @@
 
 pkgname=ebb-bin
 _pkgname=ebb
-pkgver=1.9.2
+pkgver=1.10.0
 pkgrel=1
 pkgdesc="Keyboard-first, local-first editor for flowing competitive debate rounds"
 arch=('x86_64')
@@ -22,7 +22,7 @@ conflicts=('ebb' 'ebb-git')
 options=('!debug')
 install=ebb-bin.install
 source=("${url}/releases/download/v${pkgver}/${_pkgname}_${pkgver}_amd64.deb")
-sha256sums=('18a713b37bf56e23682d3ac63764195731615208566088c088abd95cf731ac26')
+sha256sums=('a7c5617c864d49503418caf862f3bb16b01860817e66d1e71e12328bb0974803')
 
 package() {
     # A .deb is an ar archive holding the payload as a second tarball, and
