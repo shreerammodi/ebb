@@ -59,8 +59,9 @@ Then commit all five, tag `vX.Y.Z`, and push with `git push --follow-tags`.
 Runs on every push to `main` and every PR. Four parallel jobs, all on
 `ubuntu-22.04`:
 
-- **`test`** - `npm ci --no-audit -> npm test`. Gates all logic, including the
-  pure update-policy tests in `test/lib/update/`.
+- **`test`** - `npm ci --no-audit -> npm test`, split across two runners with
+  Vitest's `--shard` so each test file runs in exactly one. Gates all logic,
+  including the pure update-policy tests in `test/lib/update/`.
 - **`web`** - `npm ci --no-audit -> npm run lint -> npm run build`. Separate from
   `test` so the slowest step does not hold up the other two.
 - **`desktop`** - `cargo check -> cargo test`. It needs no web build: with
