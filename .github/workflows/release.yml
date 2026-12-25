@@ -65,7 +65,7 @@ jobs:
                   targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
 
             - name: Rust cache
-              uses: swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
+              uses: swatinem/rust-cache@770a4141d216c808f6a0edd5ce7e70f2a7731e2f # v2
               with:
                   workspaces: "./src-tauri -> target"
 
@@ -85,7 +85,7 @@ jobs:
               run: npm ci
 
             - name: Build, sign, and publish
-              uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1.0.0
+              uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb # v1.0.1
               env:
                   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
                   # Ed25519 updater signing — mandatory. Generate with
