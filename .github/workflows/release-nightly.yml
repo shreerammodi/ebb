@@ -177,6 +177,10 @@ jobs:
                   version=$(node -p "require('./package.json').version")
                   escaped=${version//./\\.}
 
+                  # Tauri keeps the linuxdeploy tools it downloads beside the
+                  # AppImage they build. They share its extension and are not
+                  # installers, so the search skips them by name; anything else
+                  # without the version in its name still fails the run.
                   found=0
                   while IFS= read -r file; do
                       name=$(basename "$file")
@@ -196,6 +200,7 @@ jobs:
                         -o /dev/null
                       found=$((found + 1))
                   done < <(find src-tauri/target -path '*/release/bundle/*' -type f \
+                             ! -name 'linuxdeploy*' \
                              \( -name '*.dmg' -o -name '*.AppImage' -o -name '*.deb' \
                                 -o -name '*.rpm' -o -name '*.exe' -o -name '*.msi' \) | sort)
 
