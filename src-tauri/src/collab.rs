@@ -2247,6 +2247,20 @@ mod loopback {
             )
         }
 
+        /// A peer that gives up on a silent address after ten seconds, for the
+        /// tests that dial an endpoint they have just closed. Nothing answers
+        /// that dial, so it always runs to the idle timeout, which QUIC puts
+        /// at thirty seconds. An endpoint still on loopback answers at once,
+        /// and ten is what every other wait in this module allows it.
+        fn dialling_a_closed_endpoint() -> Self {
+            let limit = Duration::from_secs(10).try_into().expect("an idle timeout");
+            Self::tuned(
+                iroh::endpoint::QuicTransportConfig::builder()
+                    .max_idle_timeout(Some(limit))
+                    .build(),
+            )
+        }
+
         /// A peer that can reach a relay, for the one test that leaves
         /// loopback. It waits until it is online, because an endpoint with no
         /// relay of its own cannot be answered over one.
@@ -3423,7 +3437,7 @@ mod loopback {
 
         // The endpoint is gone, not merely forgotten: a guest that still holds
         // the code reaches nothing.
-        let guest = Guest::new();
+        let guest = Guest::dialling_a_closed_endpoint();
         assert!(guest.try_dial(addr).is_err());
         stop(&state, "win-1").expect("stop");
     }
@@ -3459,7 +3473,7 @@ mod loopback {
             second
         );
 
-        let guest = Guest::new();
+        let guest = Guest::dialling_a_closed_endpoint();
         assert!(
             guest.try_dial(stale).is_err(),
             "the old code is off the air"
@@ -3475,7 +3489,7 @@ mod loopback {
         stop(&state, "win-1").expect("stop");
         assert!(state.live.lock().is_none());
 
-        let guest = Guest::new();
+        let guest = Guest::dialling_a_closed_endpoint();
         assert!(guest.try_dial(addr).is_err());
     }
 
