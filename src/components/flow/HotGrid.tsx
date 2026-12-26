@@ -19,7 +19,8 @@ import {
 } from "handsontable/plugins";
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
-import "handsontable/styles/handsontable.min.css";
+// The theme alone: Handsontable carries its core stylesheet in its script and
+// adds it to the document when the first grid mounts.
 import "handsontable/styles/ht-theme-main.min.css";
 
 import { cardmirrorPushLive } from "@/lib/bridge/enabled";
