@@ -1,7 +1,7 @@
 "use client";
 
 import { CaretLeft, CaretRight } from "@phosphor-icons/react";
-import { LazyMotion, Reorder } from "motion/react";
+import { Reorder } from "motion/react-m";
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { toast } from "sonner";
 
@@ -9,7 +9,6 @@ import InviteChip from "@/components/collab/InviteChip";
 import SessionChip from "@/components/collab/SessionChip";
 import ShareButton from "@/components/collab/ShareButton";
 import { useSheetRange } from "@/components/flow/useSheetRange";
-import { loadFeatures } from "@/components/MotionRoot";
 import { Button } from "@/components/ui/button";
 import { Tip } from "@/components/ui/tooltip";
 import { sideLabels } from "@/lib/format/events";
@@ -300,38 +299,35 @@ export default function Sidebar() {
                 {flowSheets.length === 0 ? (
                     <div className="text-muted-foreground px-2 py-1 text-xs">No sheets</div>
                 ) : (
-                    // Reorder is built on the full `motion` component; a nested,
-                    // non-strict LazyMotion silences the app-wide strict warning
-                    // while reusing the already-loaded feature chunk.
-                    <LazyMotion features={loadFeatures}>
-                        <Reorder.Group
-                            as="div"
-                            ref={listRef}
-                            axis="y"
-                            values={slots}
-                            onReorder={handleReorder}
-                        >
-                            {slots.map((slot) =>
-                                slot === SHEET_BLOCK ? (
-                                    // Position only: growing the range resizes
-                                    // the block, and animating its size would
-                                    // stretch the titles inside it.
-                                    <Reorder.Item
-                                        key={slot}
-                                        as="div"
-                                        value={slot}
-                                        layout="position"
-                                        className="relative"
-                                        data-testid="sheet-block"
-                                    >
-                                        {block.map((id) => renderRow(id, true))}
-                                    </Reorder.Item>
-                                ) : (
-                                    renderRow(slot, false)
-                                ),
-                            )}
-                        </Reorder.Group>
-                    </LazyMotion>
+                    // The `m` Reorder takes its drag and layout features from
+                    // MotionRoot; the one in motion/react bundles its own copy.
+                    <Reorder.Group
+                        as="div"
+                        ref={listRef}
+                        axis="y"
+                        values={slots}
+                        onReorder={handleReorder}
+                    >
+                        {slots.map((slot) =>
+                            slot === SHEET_BLOCK ? (
+                                // Position only: growing the range resizes
+                                // the block, and animating its size would
+                                // stretch the titles inside it.
+                                <Reorder.Item
+                                    key={slot}
+                                    as="div"
+                                    value={slot}
+                                    layout="position"
+                                    className="relative"
+                                    data-testid="sheet-block"
+                                >
+                                    {block.map((id) => renderRow(id, true))}
+                                </Reorder.Item>
+                            ) : (
+                                renderRow(slot, false)
+                            ),
+                        )}
+                    </Reorder.Group>
                 )}
             </div>
             {/* Footer, below the scrolling list, so a live session never covers

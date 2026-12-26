@@ -1,7 +1,7 @@
 "use client";
 
 import { CaretDown, CaretUp, X } from "@phosphor-icons/react";
-import { LazyMotion, Reorder } from "motion/react";
+import { Reorder } from "motion/react-m";
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent } from "react";
 import { toast } from "sonner";
 
@@ -9,7 +9,6 @@ import InviteChip from "@/components/collab/InviteChip";
 import SessionChip from "@/components/collab/SessionChip";
 import ShareButton from "@/components/collab/ShareButton";
 import { useSheetRange } from "@/components/flow/useSheetRange";
-import { loadFeatures } from "@/components/MotionRoot";
 import { Button } from "@/components/ui/button";
 import { Tip } from "@/components/ui/tooltip";
 import { sideLabels } from "@/lib/format/events";
@@ -184,36 +183,34 @@ export default function SheetRibbon({ position }: { position: "top" | "bottom" }
                             onCancel={() => setRenamingSheet(null)}
                         />
                     )}
-                    <LazyMotion features={loadFeatures}>
-                        <Reorder.Group
-                            as="div"
-                            ref={listRef}
-                            axis="x"
-                            values={slots}
-                            onReorder={handleReorder}
-                            className="flex items-center gap-0.5"
-                        >
-                            {slots.map((slot) =>
-                                slot === SHEET_BLOCK ? (
-                                    // Position only: growing the range resizes
-                                    // the block, and animating its size would
-                                    // stretch the titles inside it.
-                                    <Reorder.Item
-                                        key={slot}
-                                        as="div"
-                                        value={slot}
-                                        layout="position"
-                                        className="flex shrink-0 items-center gap-0.5"
-                                        data-testid="sheet-block"
-                                    >
-                                        {block.map((id) => renderTab(id, true))}
-                                    </Reorder.Item>
-                                ) : (
-                                    renderTab(slot, false)
-                                ),
-                            )}
-                        </Reorder.Group>
-                    </LazyMotion>
+                    <Reorder.Group
+                        as="div"
+                        ref={listRef}
+                        axis="x"
+                        values={slots}
+                        onReorder={handleReorder}
+                        className="flex items-center gap-0.5"
+                    >
+                        {slots.map((slot) =>
+                            slot === SHEET_BLOCK ? (
+                                // Position only: growing the range resizes
+                                // the block, and animating its size would
+                                // stretch the titles inside it.
+                                <Reorder.Item
+                                    key={slot}
+                                    as="div"
+                                    value={slot}
+                                    layout="position"
+                                    className="flex shrink-0 items-center gap-0.5"
+                                    data-testid="sheet-block"
+                                >
+                                    {block.map((id) => renderTab(id, true))}
+                                </Reorder.Item>
+                            ) : (
+                                renderTab(slot, false)
+                            ),
+                        )}
+                    </Reorder.Group>
                 </div>
 
                 <span aria-hidden className="bg-border mx-0.5 h-4 w-px shrink-0" />
