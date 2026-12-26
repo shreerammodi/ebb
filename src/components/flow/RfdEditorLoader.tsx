@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { focusActiveHot } from "@/lib/grid/hotInstance";
 import { useFlowStore } from "@/lib/store/useFlowStore";
+import { whenIdle } from "@/lib/whenIdle";
 
 import type RfdEditor from "./RfdEditor";
 import type { RfdMode } from "./RfdModeTabs";
@@ -23,17 +24,11 @@ export async function loadRfdEditor(): Promise<Editor> {
  * finds it in hand and a connection lost mid-round cannot take it away.
  */
 export function usePreloadRfdEditor(): void {
-    useEffect(() => {
+    useEffect(
         // A failure here is left for the open that needs the editor to retry.
-        const preload = () => void loadRfdEditor().catch(() => {});
-        // Safari has no requestIdleCallback.
-        if (typeof requestIdleCallback !== "function") {
-            const timer = setTimeout(preload, 500);
-            return () => clearTimeout(timer);
-        }
-        const idle = requestIdleCallback(preload, { timeout: 2000 });
-        return () => cancelIdleCallback(idle);
-    }, []);
+        () => whenIdle(() => void loadRfdEditor().catch(() => {})),
+        [],
+    );
 }
 
 /**

@@ -15,7 +15,7 @@ import LeaveDialog from "@/components/LeaveDialog";
 import MotionRoot from "@/components/MotionRoot";
 import NavigatorHost from "@/components/NavigatorHost";
 import QuitGuard from "@/components/QuitGuard";
-import SettingsPanel from "@/components/settings/SettingsPanel";
+import SettingsPanelLoader from "@/components/settings/SettingsPanelLoader";
 import NewFlowDialog from "@/components/start/NewFlowDialog";
 import ThemeSync from "@/components/ThemeSync";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -328,7 +328,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                             screen) so the settings chord, the New flow prompt, and
                             the invite picker work on the start screen as well as
                             in a flow. */}
-                        <SettingsPanel />
+                        <SettingsPanelLoader />
                         <NewFlowDialog />
                         <ContactPickerDialog />
                         <RejoinDialog />

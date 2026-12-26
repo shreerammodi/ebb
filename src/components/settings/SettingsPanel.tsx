@@ -41,7 +41,6 @@ import { DEFAULT_ARG_MARKER, formatArgMarker } from "@/lib/grid/argNumber";
 import { buildChordMap } from "@/lib/keymap/displayChord";
 import { eventToChord } from "@/lib/keymap/resolve";
 import { restoreMenuAccelerators, suspendMenuAccelerators } from "@/lib/keymap/useDesktopMenu";
-import { useSettingsShortcut } from "@/lib/keymap/useSettingsShortcut";
 import type { Side } from "@/lib/model/types";
 import { getFlowFs } from "@/lib/persistence/flowFs";
 import { displayPath } from "@/lib/persistence/flowPaths";
@@ -117,9 +116,6 @@ const CATEGORIES: { id: Category; label: string; icon: Icon }[] = isDesktop()
     : BASE_CATEGORIES;
 
 export default function SettingsPanel() {
-    // The panel owns the chord that opens it, so it works on every screen.
-    useSettingsShortcut();
-
     const open = useFlowStore((s) => s.settingsOpen);
     const keymapOverrides = useFlowStore((s) => s.keymapOverrides);
     const setKeymapOverride = useFlowStore((s) => s.setKeymapOverride);
