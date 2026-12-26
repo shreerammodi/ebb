@@ -6,12 +6,13 @@
  * that the printed RFD carries every author.
  */
 
-import { render, screen } from "@testing-library/react";
-import { describe, it, expect, beforeEach } from "vitest";
+import { act, render, screen, waitFor } from "@testing-library/react";
+import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
 
 import PrintView from "@/components/flow/PrintView";
 import type { Contacts } from "@/lib/collab/contacts";
 import { makeFlowRound, makeFlowSheet } from "@/lib/model/flow";
+import { loadRfdMarkdown } from "@/lib/rfd/markdownLoader";
 import { useFlowStore } from "@/lib/store/useFlowStore";
 
 function resetStore() {
@@ -98,6 +99,10 @@ describe("PrintView", () => {
             [SAM]: { name: "Sam" },
         };
 
+        beforeAll(async () => {
+            await loadRfdMarkdown();
+        });
+
         function withDecision(decision: object, table: Contacts = contacts) {
             const round = setup();
             round.scouting.decision = decision;
@@ -161,6 +166,39 @@ describe("PrintView", () => {
             expect(sections[0].textContent).not.toContain("sams own voter");
             expect(sections[1].textContent).toContain("sams own voter");
             expect(screen.getByTestId("print-rfd").textContent).toContain("my own voter");
+        });
+
+        it("prints the notes as written until the renderer arrives", async () => {
+            let openGate = () => {};
+            const gate = new Promise<void>((resolve) => {
+                openGate = resolve;
+            });
+            // The renderer is kept for the life of its module, so a fresh one is
+            // the only kind still waiting; the store it reads comes with it.
+            vi.resetModules();
+            vi.doMock("@/lib/rfd/markdown", async (importOriginal) => {
+                await gate;
+                return importOriginal();
+            });
+            const { useFlowStore: store } = await import("@/lib/store/useFlowStore");
+            const round = makeFlowRound({});
+            round.scouting.decision = {
+                rfd: "## Voter <b>raw</b>",
+                peerNotes: { [RAE]: "aff on *T*" },
+            };
+            store.getState().loadRound(round);
+            const { default: Waiting } = await import("@/components/flow/PrintView");
+            render(<Waiting />);
+
+            const block = screen.getByTestId("print-rfd");
+            expect(block).toHaveTextContent("## Voter <b>raw</b>");
+            expect(block).toHaveTextContent("aff on *T*");
+            expect(block.querySelector("b")).toBeNull();
+
+            await act(async () => openGate());
+            await waitFor(() => expect(block.querySelector("em")).toHaveTextContent("T"));
+            expect(block).not.toHaveTextContent("##");
+            vi.doUnmock("@/lib/rfd/markdown");
         });
 
         it("prints the RFD after the sheets", () => {

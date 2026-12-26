@@ -9,12 +9,39 @@
  * workspace hides via .no-print, this shows via .print-only.
  */
 
+import { useEffect, useState } from "react";
+
 import { gridWidth, metaToClassName, trimGrid } from "@/lib/grid/codec";
 import { columnsForFlowSheet } from "@/lib/grid/flowColumns";
 import { sortedSheets } from "@/lib/model/flow";
-import { renderRfdHtml } from "@/lib/rfd/markdown";
+import { loadedRfdMarkdown, loadRfdMarkdown } from "@/lib/rfd/markdownLoader";
 import { authoredPeerNotes } from "@/lib/rfd/peerNotes";
 import { useFlowStore } from "@/lib/store/useFlowStore";
+
+/**
+ * One author's notes, rendered, or as they were written until the renderer
+ * arrives. A print captures whatever is in the DOM, so notes are never absent.
+ */
+function RfdNotes({ text }: { text: string }) {
+    const [renderHtml, setRenderHtml] = useState(loadedRfdMarkdown);
+
+    useEffect(() => {
+        if (renderHtml) return;
+        let current = true;
+        loadRfdMarkdown().then(
+            (render) => {
+                if (current) setRenderHtml(() => render);
+            },
+            () => {},
+        );
+        return () => {
+            current = false;
+        };
+    }, [renderHtml]);
+
+    if (!renderHtml) return <div className="whitespace-pre-wrap">{text}</div>;
+    return <div dangerouslySetInnerHTML={{ __html: renderHtml(text) }} />;
+}
 
 /**
  * Reasons for decision, printed after the sheets so the flow reads first.
@@ -33,11 +60,11 @@ function PrintRfd() {
     return (
         <section className="print-rfd" data-testid="print-rfd">
             <h2>RFD</h2>
-            {rfd && <div dangerouslySetInnerHTML={{ __html: renderRfdHtml(rfd) }} />}
+            {rfd && <RfdNotes text={rfd} />}
             {peers.map((note) => (
                 <section key={note.endpointId} data-testid="print-rfd-peer-note">
                     <h3>{note.author}</h3>
-                    <div dangerouslySetInnerHTML={{ __html: renderRfdHtml(note.text) }} />
+                    <RfdNotes text={note.text} />
                 </section>
             ))}
         </section>
