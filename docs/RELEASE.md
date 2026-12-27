@@ -28,7 +28,7 @@ updater artifacts of its own, so no nightly is ever served as an update to
 anyone, and it reads the same stable manifest a tagged build does, so the
 first release past it is what it offers to install.
 
-Local-first invariant holds for all three: no backend, no telemetry, no
+Local-first invariant holds for all four: no backend, no telemetry, no
 accounts. Two network paths exist, and the user opts into each one:
 
 1. **Updates.** Fetching `latest.json` + update artifacts from GitHub Releases.
@@ -139,7 +139,7 @@ GitHub Actions workflow. No deploy tokens or secrets live in this repo.
 Configured once in the Vercel dashboard: framework preset **Next.js**, build
 `npm run build`, output dir `out`, and **production branch `release`**.
 
-`release` is not a branch anyone commits to. The `publish` job fast-forwards it
+`release` is not a branch anyone commits to. The `publish` job force-pushes it
 to the tag it just released, so production web is always the commit the current
 installers were cut from. That is what makes a version number mean the same
 thing on both surfaces: a web user reporting a bug is on a version you can
@@ -164,11 +164,17 @@ the built `ebb.exe` as `ebb_X.Y.Z_x64-portable.exe`.
 
 The workflow creates the release as a draft, and the `publish` job
 (`needs: release`) publishes it after all three platforms succeed, then
-fast-forwards the `release` branch to the tag so the web build follows. The
+force-pushes the `release` branch to the tag so the web build follows. The
 draft keeps a partly uploaded release away from clients: the updater reads
 `releases/latest/download/latest.json`, and a draft is never "latest". **A tag
 push reaches users on its own. If one platform fails, nothing publishes and
 production web does not move.**
+
+Before it publishes, the `publish` job rewrites the asset URLs in `latest.json`.
+A draft's assets have no public URL, so `tauri-action` writes `api.github.com`
+ones, which are rate-limited per IP and can refuse the download to users behind
+a shared address. The job swaps in the public download URLs and fails if an API
+URL is left.
 
 The release body links the changelog at the tag, not at `main`, so notes for a
 shipped release do not show entries written after it.
@@ -246,7 +252,7 @@ git commit -am "Release v$VERSION" && git tag -s "v$VERSION" -m "v$VERSION"
 git push --follow-tags
 # -> release.yml builds every platform plus the portable Windows executable
 #    into a draft GitHub Release, publishes it once every platform succeeds,
-#    and fast-forwards `release` to the tag.
+#    and force-pushes `release` to the tag.
 # -> the /latest/ redirect flips; desktop clients pick it up on next check.
 # -> Vercel deploys `release` to production, so web lands on the same commit.
 # -> once the release exists, bump the AUR recipe: node scripts/aur-bump.mjs $VERSION
