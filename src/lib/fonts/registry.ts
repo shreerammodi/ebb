@@ -16,13 +16,11 @@ export type FontId =
     | "lato"
     | "open-sans"
     | "geist-sans";
-export type FontCategory = "mono" | "sans";
 
 export interface FontOption {
     id: FontId;
     label: string;
     cssVar: string;
-    category: FontCategory;
 }
 
 export const FONTS: FontOption[] = [
@@ -30,55 +28,46 @@ export const FONTS: FontOption[] = [
         id: "commit-mono",
         label: "Commit Mono",
         cssVar: "var(--font-commit-mono)",
-        category: "mono",
     },
     {
         id: "plex-mono",
         label: "IBM Plex Mono",
         cssVar: "var(--font-ibm-plex-mono)",
-        category: "mono",
     },
     {
         id: "pretendard",
         label: "Pretendard",
         cssVar: "var(--font-pretendard)",
-        category: "sans",
     },
     {
         id: "dm-sans",
         label: "DM Sans",
         cssVar: "var(--font-dm-sans)",
-        category: "sans",
     },
     {
         id: "plex-sans",
         label: "IBM Plex Sans",
         cssVar: "var(--font-ibm-plex-sans)",
-        category: "sans",
     },
     {
         id: "cabin",
         label: "Cabin",
         cssVar: "var(--font-cabin)",
-        category: "sans",
     },
     {
         id: "lato",
         label: "Lato",
         cssVar: "var(--font-lato)",
-        category: "sans",
     },
     {
         id: "open-sans",
         label: "Open Sans",
         cssVar: "var(--font-open-sans)",
-        category: "sans",
     },
     {
         id: "geist-sans",
         label: "Geist Sans",
         cssVar: "var(--font-geist-sans)",
-        category: "sans",
     },
 ];
 

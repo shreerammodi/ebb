@@ -69,15 +69,4 @@ describe("font registry", () => {
         expect(resolveFontName("constructor")).toBe("pretendard");
         expect(resolveFontName("toString")).toBe("pretendard");
     });
-
-    it("categorizes mono vs sans", () => {
-        const byId = Object.fromEntries(FONTS.map((f) => [f.id, f.category]));
-        expect(byId["commit-mono"]).toBe("mono");
-        expect(byId["plex-mono"]).toBe("mono");
-        expect(byId["dm-sans"]).toBe("sans");
-        expect(byId["plex-sans"]).toBe("sans");
-        expect(byId["cabin"]).toBe("sans");
-        expect(byId["lato"]).toBe("sans");
-        expect(byId["open-sans"]).toBe("sans");
-    });
 });
