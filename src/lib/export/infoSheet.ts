@@ -12,6 +12,7 @@ import type { Debater } from "@/lib/model/types";
 import { authoredPeerNotes } from "@/lib/rfd/peerNotes";
 
 import { isoDate } from "./download";
+import { xmlText } from "./xmlText";
 
 const fullName = (d: Debater): string => [d.first, d.last].filter(Boolean).join(" ");
 
@@ -19,7 +20,7 @@ const fullName = (d: Debater): string => [d.first, d.last].filter(Boolean).join(
 function labeled(ws: ExcelJS.Worksheet, row: number, label: string, value?: string): void {
     ws.getCell(row, 1).value = label;
     ws.getCell(row, 1).font = { bold: true };
-    if (value && value.trim()) ws.getCell(row, 2).value = value;
+    if (value && value.trim()) ws.getCell(row, 2).value = xmlText(value);
 }
 
 export function applyInfoWorksheet(workbook: ExcelJS.Workbook, round: FlowRound): void {
@@ -49,7 +50,7 @@ export function applyInfoWorksheet(workbook: ExcelJS.Workbook, round: FlowRound)
 
 /** Body cell holding an author's notes, wrapped and top-aligned. */
 function notes(ws: ExcelJS.Worksheet, row: number, text: string): void {
-    ws.getCell(row, 1).value = text;
+    ws.getCell(row, 1).value = xmlText(text);
     ws.getCell(row, 1).alignment = { wrapText: true, vertical: "top" };
 }
 
@@ -82,7 +83,7 @@ export function maybeAddRfdWorksheet(
     for (const peer of peers) {
         // A blank row separates one author's section from the last.
         row += 2;
-        ws.getCell(row, 1).value = `Notes from ${peer.author}`;
+        ws.getCell(row, 1).value = xmlText(`Notes from ${peer.author}`);
         ws.getCell(row, 1).font = { bold: true };
         notes(ws, row + 1, peer.text);
         row += 1;

@@ -19,6 +19,7 @@ import type { Side } from "@/lib/model/types";
 import { exportFilename, saveExport } from "./download";
 import { applyInfoWorksheet, maybeAddRfdWorksheet } from "./infoSheet";
 import { safeSheetName } from "./sheetNames";
+import { xmlText } from "./xmlText";
 
 /** Light-theme inks and markers from globals.css. */
 const SIDE_INK: Record<Side, string> = { aff: "FF1D4ED8", neg: "FFC0271F" };
@@ -76,7 +77,7 @@ export function addFlowWorksheet(
             const meta = sheet.meta[`${r},${c}`];
             if (!text && !meta) continue;
             const cell = ws.getCell(headerRows + 1 + r, c + 1);
-            if (text) cell.value = text;
+            if (text) cell.value = xmlText(text);
             cell.alignment = { wrapText: true, vertical: "top" };
             const side = cols[c]?.side;
             if (side || meta?.bold) {

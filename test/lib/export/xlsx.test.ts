@@ -78,6 +78,25 @@ describe("fillWorkbook", () => {
         expect(flow.getCell(2, 2).fill ?? {}).not.toHaveProperty("fgColor");
     });
 
+    it("writes a workbook that is still XML when the flow holds text XML cannot", async () => {
+        // U+FFFE is what a PDF viewer copies for a hyphen at a line break, and
+        // the title's 31st character is the first half of an emoji.
+        const round = judgedRound();
+        round.scouting.tournament = "Glen\uFFFEbrooks";
+        round.scouting.decision = { vote: "aff", rfd: "topi\uFFFEcality" };
+        const flow = round.sheets.find((s) => s.kind !== "cx")!;
+        flow.title = "a".repeat(30) + "\u{1F600}";
+        flow.data = [["counter\uFFFEplan"]];
+        const wb = new ExcelJS.Workbook();
+        fillWorkbook(wb, round);
+        const read = new ExcelJS.Workbook();
+        await read.xlsx.load(await wb.xlsx.writeBuffer());
+
+        expect(read.getWorksheet("Info")!.getCell("B2").value).toBe("Glenbrooks");
+        expect(read.getWorksheet("RFD")!.getCell("A2").value).toBe("topicality");
+        expect(read.getWorksheet("a".repeat(30))!.getCell("A2").value).toBe("counterplan");
+    });
+
     it("names peer note authors from the contacts it is handed", () => {
         const wb = new ExcelJS.Workbook();
         const round = judgedRound();

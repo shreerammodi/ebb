@@ -1,3 +1,5 @@
+import { xmlText } from "./xmlText";
+
 /**
  * Coerce a flow-sheet title into a legal, unique Excel tab name. Excel rejects
  * the characters : \ / ? * [ ], caps names at 31 chars, and requires names to
@@ -8,12 +10,12 @@
  * collision-free.
  */
 export function safeSheetName(title: string, used: Set<string>): string {
-    let base = (title ?? "")
+    const legal = xmlText(title ?? "")
         .replace(/[:\\/?*\[\]]/g, " ")
         .replace(/\s+/g, " ")
-        .replace(/^[\s']+/, "")
-        .slice(0, 31)
-        .replace(/[\s']+$/, "");
+        .replace(/^[\s']+/, "");
+    // Again after each cut, which can fall inside a surrogate pair.
+    let base = xmlText(legal.slice(0, 31)).replace(/[\s']+$/, "");
     if (!base) base = "Sheet";
     if (base.toLowerCase() === "history") base += " sheet";
 
@@ -21,7 +23,7 @@ export function safeSheetName(title: string, used: Set<string>): string {
     let n = 2;
     while (used.has(name.toLowerCase())) {
         const suffix = ` (${n})`;
-        name = base.slice(0, 31 - suffix.length).trim() + suffix;
+        name = xmlText(base.slice(0, 31 - suffix.length)).trim() + suffix;
         n++;
     }
     used.add(name.toLowerCase());
