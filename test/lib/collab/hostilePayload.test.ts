@@ -126,7 +126,8 @@ describe("a cell's column index", () => {
         const merged = merge(seedDoc(round), incoming).doc;
         // The cell is held, so the two replicas still agree; it just projects
         // nowhere, which is what a cell nobody can see already looks like.
-        expect(merged.sheets[flow.id].cells.far).toBeDefined();
+        const held = merged.sheets[flow.id].cells;
+        expect(held[cellKey(1e15, "21", "attacker")]).toBeDefined();
         expect(sheetWidth(merged.sheets[flow.id])).toBe(2);
 
         const projected = projectDoc(merged, round);
@@ -390,6 +391,37 @@ describe("a prototype key from a peer", () => {
         // An actor no vector can hold is one every 30 ms push and every repair
         // reply re-ships, to every peer, for as long as the round is open.
         expect(isEmptyDelta(deltaSince(doc, seen))).toBe(true);
+    });
+});
+
+describe("a cell filed under a key that is not its own", () => {
+    it("is held under its own, so the debater can still edit and delete it", () => {
+        const round = roundWithData();
+        const flow = round.sheets.find((s) => s.kind !== "cx")!;
+        const incoming = deltaOf({
+            roundId: round.id,
+            round: {},
+            sheets: {
+                [flow.id]: {
+                    id: flow.id,
+                    fields: {},
+                    deleted: null,
+                    cells: { elsewhere: hostileCell({ rank: "zz" }) },
+                },
+            },
+        });
+        const ctx: OpContext = { actor: "me", clock: createClock("me", () => 5_000) };
+        const column = (doc: CollabDoc) =>
+            projectDoc(doc, round)
+                .sheets.find((s) => s.id === flow.id)!
+                .data.map((row) => row[0]);
+
+        let doc = merge(seedDoc(round), incoming).doc;
+        doc = applyOp(doc, { kind: "cellText", sheetId: flow.id, col: 0, row: 2, text: "x" }, ctx);
+        expect(column(doc)).toEqual(["perm do both", "cap bad", "x"]);
+        doc = merge(doc, incoming).doc;
+        doc = applyOp(doc, { kind: "removeCell", sheetId: flow.id, col: 0, row: 2 }, ctx);
+        expect(column(doc)).toEqual(["perm do both", "cap bad"]);
     });
 });
 

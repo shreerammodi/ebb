@@ -14,7 +14,7 @@
 
 import { isRank } from "./rank";
 import { compareStamps, type Stamp } from "./stamp";
-import type { CollabCell, CollabDoc, CollabSheet, Register } from "./types";
+import { cellKey, type CollabCell, type CollabDoc, type CollabSheet, type Register } from "./types";
 
 /**
  * A round is a debate flow, and a flow is a bounded object.
@@ -101,7 +101,12 @@ function mergeSheet(
     const cells: Record<string, CollabCell> = { ...base.cells };
     let room = MAX_CELLS - Object.keys(cells).length;
     const buried: DroppedCell[] = [];
-    for (const [key, remote] of Object.entries(incoming.cells)) {
+    for (const remote of Object.values(incoming.cells)) {
+        // Named by its own identity and not by the key it arrived under, for
+        // the same reason: every later write files a cell under this key, so
+        // one held under another is out of reach, and an edit or a delete here
+        // would land on a second entry and leave this one on the grid.
+        const key = cellKey(remote.col, remote.rank, remote.actor);
         const mine = cells[key];
         if (!mine) {
             // A rank this build cannot order throws on the next local insert
