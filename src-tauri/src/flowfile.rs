@@ -70,6 +70,20 @@ pub fn flow_paths() -> Result<FlowPaths, String> {
 // ponytail: one lock for every target; per-path locks if exports ever queue behind autosaves noticeably
 static WRITE_LOCK: parking_lot::Mutex<()> = parking_lot::Mutex::new(());
 
+/// The hidden name a write goes through on its way to `name`. Filesystems stop
+/// a filename at 255 bytes, so a name near that is cut to leave room for the
+/// dot and the extension: otherwise a flow could be created under a name it
+/// could then never be saved to. Two long names can share the result, which
+/// `WRITE_LOCK` makes safe.
+fn temp_name(name: &str) -> String {
+    const MAX_NAME: usize = 255;
+    let mut end = name.len().min(MAX_NAME - "..tmp".len());
+    while !name.is_char_boundary(end) {
+        end -= 1;
+    }
+    format!(".{}.tmp", &name[..end])
+}
+
 /// Write via a temp file in the same directory, then rename over the target.
 /// The rename is the atomic step, but only if the bytes are already durable, so
 /// the temp file is synced before it is moved: a crash mid-round can cost the
@@ -85,7 +99,7 @@ pub(crate) fn write_atomic(path: &Path, contents: &[u8]) -> Result<(), String> {
         .file_name()
         .and_then(|n| n.to_str())
         .ok_or_else(|| format!("{} has no filename", path.display()))?;
-    let tmp = dir.join(format!(".{name}.tmp"));
+    let tmp = dir.join(temp_name(name));
 
     let write = || -> std::io::Result<()> {
         // A leftover temp path may be a symlink someone planted. The unlink
@@ -461,6 +475,23 @@ mod tests {
             .filter(|n| n.ends_with(".tmp"))
             .collect();
         assert!(leftovers.is_empty(), "left behind {leftovers:?}");
+    }
+
+    /// The name is a debater's to type, and a create takes one right up to the
+    /// filesystem's limit.
+    #[test]
+    fn a_flow_with_the_longest_name_can_still_be_saved() {
+        let dir = tmpdir("longname");
+        for stem in ["n".repeat(251), format!("n{}", "\u{e9}".repeat(125))] {
+            let path = create_flow_file(
+                dir.to_string_lossy().into_owned(),
+                format!("{stem}.ebb"),
+                "first".into(),
+            )
+            .unwrap();
+            write_flow_file(path.clone(), "second".into(), None).unwrap();
+            assert_eq!(fs::read_to_string(&path).unwrap(), "second");
+        }
     }
 
     #[test]
