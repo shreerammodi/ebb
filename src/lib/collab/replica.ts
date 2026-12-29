@@ -30,13 +30,26 @@ interface Live {
 let live: Live | null = null;
 
 /**
+ * A clock above every stamp the document already holds. A document can carry
+ * stamps from a partner whose wall clock runs ahead, and a write stamped below
+ * the cell it lands on shows here and then loses to the older text on the next
+ * merge.
+ */
+function clockOver(doc: CollabDoc, actor: string): Clock {
+    const clock = createClock(actor);
+    for (const stamp of Object.values(vectorOf(doc))) clock.observe(stamp);
+    return clock;
+}
+
+/**
  * Opens a round. `seeded` is a document recovered from the sidecar; without one
  * the replica derives itself from the file, which two peers do identically.
  * Always replaces what came before: switching straight from one flow to another
  * never closes the first.
  */
 export function seedReplica(round: FlowRound, actor = "", seeded: CollabDoc | null = null): void {
-    live = { doc: seeded ?? seedDoc(round), clock: createClock(actor), actor };
+    const doc = seeded ?? seedDoc(round);
+    live = { doc, clock: clockOver(doc, actor), actor };
 }
 
 /**
@@ -54,7 +67,7 @@ export function seedReplica(round: FlowRound, actor = "", seeded: CollabDoc | nu
  */
 export function adoptReplicaActor(actor: string): void {
     if (!live || live.actor === actor) return;
-    live = { doc: live.doc, clock: createClock(actor), actor };
+    live = { doc: live.doc, clock: clockOver(live.doc, actor), actor };
 }
 
 export function clearReplica(): void {

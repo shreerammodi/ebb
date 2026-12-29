@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { projectDoc, seedDoc } from "@/lib/collab/doc";
+import { merge } from "@/lib/collab/merge";
 import { applyOp, type OpContext } from "@/lib/collab/ops";
 import { seedRank } from "@/lib/collab/rank";
 import {
+    adoptReplicaActor,
     clearReplica,
     driftedSheetIds,
     getReplica,
@@ -17,7 +19,7 @@ import {
     setLocalChangeListener,
 } from "@/lib/collab/replica";
 import { compareStamps, createClock } from "@/lib/collab/stamp";
-import { cellKey, type CollabCell } from "@/lib/collab/types";
+import { cellKey, type CollabCell, type CollabDoc } from "@/lib/collab/types";
 import { makeFlowRound, type FlowRound } from "@/lib/model/flow";
 
 function round(): FlowRound {
@@ -252,6 +254,40 @@ describe("the local-change bridge", () => {
         recordOp({ kind: "cellText", sheetId: "gone", col: 0, row: 0, text: "typed" });
         setLocalChangeListener(null);
         expect(told).toBe(0);
+    });
+});
+
+describe("a document holding stamps from a partner whose clock runs ahead", () => {
+    /** The text both sides settle on after this machine types over theirs. */
+    function settledAfterTyping(open: (r: FlowRound, theirs: CollabDoc) => void): string | null {
+        const r = round();
+        const sheetId = r.sheets.find((s) => s.kind !== "cx")!.id;
+        const ahead: OpContext = {
+            actor: "sam",
+            clock: createClock("sam", () => Date.now() + 60_000),
+        };
+        const theirs = applyOp(
+            seedDoc(r),
+            { kind: "cellText", sheetId, col: 0, row: 0, text: "theirs" },
+            ahead,
+        );
+        open(r, theirs);
+        recordOp({ kind: "cellText", sheetId, col: 0, row: 0, text: "typed over it" });
+        const settled = projectDoc(merge(theirs, getReplica()!).doc, r);
+        return settled.sheets.find((s) => s.id === sheetId)!.data[0][0];
+    }
+
+    it("still lets a round reopened off its sidecar win what is typed next", () => {
+        expect(settledAfterTyping((r, theirs) => seedReplica(r, "", theirs))).toBe("typed over it");
+    });
+
+    it("still does once a session gives this machine its identity", () => {
+        const text = settledAfterTyping((r, theirs) => {
+            seedReplica(r);
+            replaceReplicaDoc(theirs);
+            adoptReplicaActor("alex");
+        });
+        expect(text).toBe("typed over it");
     });
 });
 
