@@ -3,9 +3,14 @@
 import { stem } from "@/lib/persistence/flowPaths";
 import { isDesktop } from "@/lib/update/adapter";
 
-/** Human date for spreadsheet cells: YYYY-MM-DD (UTC). */
+/**
+ * Human date for spreadsheet cells: YYYY-MM-DD (UTC). Empty for a time no
+ * calendar holds: a flow file's `createdAt` may be any finite number, and
+ * `toISOString` throws past the range of a Date.
+ */
 export function isoDate(ts: number): string {
-    return new Date(ts).toISOString().slice(0, 10);
+    const date = new Date(ts);
+    return Number.isNaN(date.getTime()) ? "" : date.toISOString().slice(0, 10);
 }
 
 /**
@@ -14,7 +19,8 @@ export function isoDate(ts: number): string {
  * date, e.g. debate-flow-20260602.xlsx.
  */
 export function exportFilename(ts: number, ext: string, docPath?: string | null): string {
-    const name = docPath ? stem(docPath) : `debate-flow-${isoDate(ts).replaceAll("-", "")}`;
+    const date = isoDate(ts).replaceAll("-", "");
+    const name = docPath ? stem(docPath) : ["debate-flow", date].filter(Boolean).join("-");
     return `${name}.${ext}`;
 }
 

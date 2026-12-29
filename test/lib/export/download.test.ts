@@ -33,6 +33,11 @@ describe("isoDate", () => {
     it("formats a timestamp as YYYY-MM-DD", () => {
         expect(isoDate(Date.UTC(2026, 5, 2))).toBe("2026-06-02");
     });
+
+    it("is empty for a time no calendar holds, which a flow file may carry", () => {
+        expect(isoDate(1e20)).toBe("");
+        expect(exportFilename(1e20, "xlsx")).toBe("debate-flow.xlsx");
+    });
 });
 
 describe("saveBlob", () => {
