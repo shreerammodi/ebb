@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { seedDoc } from "@/lib/collab/doc";
 import { parseSidecar, serializeSidecar, SIDECAR_VERSION } from "@/lib/collab/sidecar";
+import type { CollabDoc } from "@/lib/collab/types";
 import { makeFlowRound } from "@/lib/model/flow";
 
 const round = makeFlowRound({});
@@ -132,6 +133,21 @@ describe("parseSidecar", () => {
     it("discards one whose document is the wrong shape", () => {
         const broken = JSON.stringify({ ...JSON.parse(text), doc: { roundId: round.id } });
         expect(parseSidecar(broken, round.id, "deadbeef")).toBeNull();
+    });
+
+    it("discards one whose document would throw once the round is typed in", () => {
+        const [sheetId] = Object.keys(doc.sheets);
+        const damage: ((d: CollabDoc) => void)[] = [
+            (d) => Reflect.deleteProperty(d.sheets[sheetId], "cells"),
+            (d) => Reflect.deleteProperty(d.round.event, "stamp"),
+            (d) => (d.sheets[sheetId].id = "another sheet"),
+            (d) => (d.roundId = "another round"),
+        ];
+        for (const harm of damage) {
+            const stored = JSON.parse(text);
+            harm(stored.doc);
+            expect(parseSidecar(JSON.stringify(stored), round.id, "deadbeef")).toBeNull();
+        }
     });
 
     it("defaults a missing peer list rather than discarding the document", () => {

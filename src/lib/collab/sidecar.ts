@@ -13,6 +13,7 @@
  */
 
 import { isEndpointId, isRelayUrl } from "./contacts";
+import { isCollabDoc } from "./peerLink";
 import type { CollabDoc } from "./types";
 
 /**
@@ -55,15 +56,16 @@ export function serializeSidecar(input: {
     return JSON.stringify(sidecar);
 }
 
-function isDoc(value: unknown): value is CollabDoc {
-    if (value === null || typeof value !== "object") return false;
-    const doc = value as Partial<CollabDoc>;
+/**
+ * A document the replica can open on: the shape the wire is held to, filed
+ * under this round, with every sheet named by its own key. The merge settles
+ * that last one for a peer's sheet, and nothing here goes through the merge.
+ */
+function isStoredDoc(value: unknown, roundId: string): value is CollabDoc {
     return (
-        typeof doc.roundId === "string" &&
-        typeof doc.round === "object" &&
-        doc.round !== null &&
-        typeof doc.sheets === "object" &&
-        doc.sheets !== null
+        isCollabDoc(value) &&
+        value.roundId === roundId &&
+        Object.entries(value.sheets).every(([id, sheet]) => sheet.id === id)
     );
 }
 
@@ -111,7 +113,7 @@ export function parseSidecar(
     if (s.version !== SIDECAR_VERSION) return null;
     if (s.roundId !== roundId) return null;
     if (s.flowHash !== flowHash) return null;
-    if (!isDoc(s.doc)) return null;
+    if (!isStoredDoc(s.doc, roundId)) return null;
     return {
         version: SIDECAR_VERSION,
         roundId,

@@ -293,10 +293,7 @@ function isCell(value: unknown): boolean {
  * takes the debater's sheet out of every projection of the round and out of the
  * file the autosave writes next.
  */
-function isDocMessage(m: Record<string, unknown>): m is DocMessage {
-    if (m.type !== "state" && m.type !== "delta") return false;
-    if (m.rest !== undefined && !isCount(m.rest)) return false;
-    const doc = m.doc;
+export function isCollabDoc(doc: unknown): doc is CollabDoc {
     if (!isRecord(doc) || typeof doc.roundId !== "string") return false;
     if (!isCleanMap(doc.round) || !isCleanMap(doc.sheets)) return false;
     if (!Object.values(doc.round).every(isRegister)) return false;
@@ -309,6 +306,12 @@ function isDocMessage(m: Record<string, unknown>): m is DocMessage {
             Object.values(sheet.fields).every(isRegister) &&
             Object.values(sheet.cells).every(isCell),
     );
+}
+
+function isDocMessage(m: Record<string, unknown>): m is DocMessage {
+    if (m.type !== "state" && m.type !== "delta") return false;
+    if (m.rest !== undefined && !isCount(m.rest)) return false;
+    return isCollabDoc(m.doc);
 }
 
 function isVector(m: Record<string, unknown>): m is VectorMessage {
