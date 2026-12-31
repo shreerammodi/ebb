@@ -102,6 +102,9 @@ function mergeSheet(
     let room = MAX_CELLS - Object.keys(cells).length;
     const buried: DroppedCell[] = [];
     for (const remote of Object.values(incoming.cells)) {
+        // An identity is a number and a string. Anything else a peer sends can
+        // throw on its way into the key, and take the whole message with it.
+        if (typeof remote.col !== "number" || typeof remote.rank !== "string") continue;
         // Named by its own identity and not by the key it arrived under, for
         // the same reason: every later write files a cell under this key, so
         // one held under another is out of reach, and an edit or a delete here

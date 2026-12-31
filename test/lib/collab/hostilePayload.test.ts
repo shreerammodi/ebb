@@ -425,6 +425,30 @@ describe("a cell filed under a key that is not its own", () => {
     });
 });
 
+describe("a cell whose identity is not one", () => {
+    it.each([
+        ["column", { col: { toString: 1, valueOf: 1 } }],
+        ["rank", { rank: { toString: 1, valueOf: 1 } }],
+    ])("is left out on a bad %s, and the cells beside it still land", (_, damage) => {
+        const round = roundWithData();
+        const flow = round.sheets.find((s) => s.kind !== "cx")!;
+        const good = hostileCell({ rank: "zz" });
+        const bad = { ...hostileCell({}), ...damage } as unknown as CollabCell;
+        const incoming = deltaOf({
+            roundId: round.id,
+            round: {},
+            sheets: {
+                [flow.id]: { id: flow.id, fields: {}, deleted: null, cells: { bad, good } },
+            },
+        });
+
+        const before = Object.keys(seedDoc(round).sheets[flow.id].cells).length;
+        const held = merge(seedDoc(round), incoming).doc.sheets[flow.id].cells;
+        expect(Object.keys(held)).toHaveLength(before + 1);
+        expect(held[cellKey(good.col, "zz", good.actor)]).toBeDefined();
+    });
+});
+
 describe("a sheet named by a key that disagrees with its own id", () => {
     it("projects once, under the key it arrived on", () => {
         const round = roundWithData();
