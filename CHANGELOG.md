@@ -7,6 +7,29 @@ format, and this project obeys [Semantic Versioning](https://semver.org/spec/v2.
 
 ## [Unreleased]
 
+### Changed
+
+- **The start screen and a flow open with less to load.** The settings panel and
+  the formatting for printed notes now load once the page is up.
+
+### Fixed
+
+- **Typing over a partner's cell sticks after you reopen a shared round.** If
+  their computer's clock ran ahead of yours, your text showed at first and the
+  next sync put theirs back.
+- **A damaged record of a shared round no longer blocks editing.** The round
+  opened, but every edit in it failed. ebb now discards the record and starts
+  again from the flow itself.
+- **A mislabeled cell from a partner can be edited and deleted.** Changing one
+  added a second cell beside it, and the first stayed on the grid for good.
+- **A flow with a very long name can be saved.** ebb could create a flow whose
+  name was close to the system's length limit but never save it again.
+- **Export to Excel handles text pasted from a PDF.** Hidden characters that some
+  PDF viewers copy, or a sheet name cut off in the middle of an emoji, produced
+  a workbook Excel could not open without repair.
+- **A flow with an invalid creation date can be exported to Excel.** The export
+  wrote nothing.
+
 ## [1.10.0] - 2026-12-24
 
 ### Added
