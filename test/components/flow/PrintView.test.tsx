@@ -196,8 +196,12 @@ describe("PrintView", () => {
             expect(block.querySelector("b")).toBeNull();
 
             await act(async () => openGate());
-            await waitFor(() => expect(block.querySelector("em")).toHaveTextContent("T"));
-            expect(block).not.toHaveTextContent("##");
+            // Each author's notes wait on the renderer separately, so one can be
+            // rendered a moment before the other.
+            await waitFor(() => {
+                expect(block.querySelector("em")).toHaveTextContent("T");
+                expect(block).not.toHaveTextContent("##");
+            });
             vi.doUnmock("@/lib/rfd/markdown");
         });
 
