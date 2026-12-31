@@ -80,6 +80,14 @@ updates:
             update-types: ["version-update:semver-major"]
           - dependency-name: "@handsontable/react-wrapper"
             update-types: ["version-update:semver-major"]
+          # `tauri build` refuses to run when a JS package and its crate differ
+          # in minor version, and only the nightly and release workflows run it.
+          # npm and cargo update in separate PRs, so the pairs move together, by
+          # hand, in one change. The cargo entry below holds the other half.
+          - dependency-name: "@tauri-apps/api"
+            update-types: ["version-update:semver-major", "version-update:semver-minor"]
+          - dependency-name: "@tauri-apps/plugin-*"
+            update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
     # The Rust half of the tree is the half that terminates bytes off the
     # network - QUIC, TLS, DNS, the relay client - and it is 693 packages deep.
@@ -111,3 +119,14 @@ updates:
       # build. Lifting the pin is the human decision that comment describes.
       ignore:
           - dependency-name: wmi
+          # The crate half of the Tauri pairs the npm entry above holds back.
+          - dependency-name: tauri
+            update-types: ["version-update:semver-major", "version-update:semver-minor"]
+          - dependency-name: tauri-plugin-dialog
+            update-types: ["version-update:semver-major", "version-update:semver-minor"]
+          - dependency-name: tauri-plugin-opener
+            update-types: ["version-update:semver-major", "version-update:semver-minor"]
+          - dependency-name: tauri-plugin-process
+            update-types: ["version-update:semver-major", "version-update:semver-minor"]
+          - dependency-name: tauri-plugin-updater
+            update-types: ["version-update:semver-major", "version-update:semver-minor"]
