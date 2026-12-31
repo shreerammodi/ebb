@@ -1,11 +1,24 @@
 version: 2
+# Each ecosystem is checked once a month, and stays in groups of its own so a bad
+# bump in one does not hold back the other two. npm and cargo split by semver
+# level because the `automerge` job in ci.yml lands a green `-minor` group by
+# itself and leaves `-major` for a person; it matches on the group name, so a
+# rename here has to be made there too.
+#
+# A version waits a week before it is proposed. A compromised release is usually
+# caught and pulled within days, and nobody reads an update that merges itself.
 updates:
     # Keep the SHA-pinned GitHub Actions current. Dependabot follows the `# vX`
     # comment next to each pin and bumps both the SHA and the comment together.
     - package-ecosystem: github-actions
       directory: /
       schedule:
-          interval: weekly
+          interval: monthly
+      cooldown:
+          default-days: 7
+      # One group and never merged by itself: tauri-action runs only in the
+      # release workflow, beside the signing key, so green CI says nothing
+      # about it.
       groups:
           actions:
               patterns:
@@ -16,11 +29,21 @@ updates:
     - package-ecosystem: npm
       directory: /
       schedule:
-          interval: weekly
+          interval: monthly
+      cooldown:
+          default-days: 7
       groups:
-          npm:
+          npm-minor:
               patterns:
                   - "*"
+              update-types:
+                  - minor
+                  - patch
+          npm-major:
+              patterns:
+                  - "*"
+              update-types:
+                  - major
       # TypeScript 7 is the native (Go) rewrite; its npm package drops the
       # classic compiler API from the package root, which Next's build-time
       # typecheck loads. Stay on 6.x until Next supports the new layout.
@@ -65,11 +88,21 @@ updates:
     - package-ecosystem: cargo
       directory: /src-tauri
       schedule:
-          interval: weekly
+          interval: monthly
+      cooldown:
+          default-days: 7
       groups:
-          cargo:
+          cargo-minor:
               patterns:
                   - "*"
+              update-types:
+                  - minor
+                  - patch
+          cargo-major:
+              patterns:
+                  - "*"
+              update-types:
+                  - major
       # `wmi` is held at an exact version by src-tauri/Cargo.toml, which explains
       # why: from 0.18.2 it asks for `windows` and `windows-core` as two
       # independent ranges that cargo settles differently in a tree holding both

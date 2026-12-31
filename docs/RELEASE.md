@@ -56,8 +56,8 @@ Then commit all five, tag `vX.Y.Z`, and push with `git push --follow-tags`.
 
 ## 3. Continuous integration (`.github/workflows/ci.yml`)
 
-Runs on every push to `main` and every PR. Four parallel jobs, all on
-`ubuntu-22.04`:
+Runs on every push to `main` and every PR. Four parallel jobs and one that waits
+for them, all on `ubuntu-22.04`:
 
 - **`test`** - `npm ci --no-audit -> npm test`, split across two runners with
   Vitest's `--shard` so each test file runs in exactly one. Gates all logic,
@@ -73,6 +73,12 @@ Runs on every push to `main` and every PR. Four parallel jobs, all on
   install script. The npm threshold is critical rather than high because the
   highs open against this tree are unreachable and npm offers only major
   downgrades for them; the reasoning is in the workflow beside the step.
+- **`automerge`** - runs only on a Dependabot PR carrying the monthly npm or
+  cargo minor and patch group, once the other four pass. It rebases the PR onto
+  `main`, deletes the branch, and dispatches a nightly, because a push made with
+  the workflow token starts no workflow by itself. Majors and GitHub Actions
+  bumps wait for a person: `tauri-action` runs only in the release workflow, so
+  CI passing says nothing about it.
 
 CI does **not** build full installers and does **not** deploy the web build.
 Installers come from the nightly workflow (section 4) and the release workflow
@@ -80,7 +86,8 @@ Installers come from the nightly workflow (section 4) and the release workflow
 
 ## 4. Nightly builds (`.github/workflows/release-nightly.yml`)
 
-**Trigger:** every push to `main`, or manual dispatch.
+**Trigger:** every push to `main`, a dispatch from the `automerge` job, or manual
+dispatch.
 
 Installers for people who want to run what is on `main` without building it
 themselves. The workflow gates on `npm test` + `npm run lint` against the exact

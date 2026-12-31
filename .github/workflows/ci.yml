@@ -5,10 +5,10 @@ on:
         branches: [main]
     pull_request:
 
-# Nothing in this workflow writes to the repository, and every job runs code
-# this repo does not author: npm install scripts and a build.rs per crate.
-# Naming the scope keeps that code away from a write-capable token whatever the
-# organization default happens to be.
+# Every job but automerge runs code this repo does not author: npm install
+# scripts and a build.rs per crate. Naming the scope keeps that code away from a
+# write-capable token whatever the organization default happens to be. automerge
+# is the one job that writes, so it checks nothing out and installs nothing.
 permissions:
     contents: read
 
@@ -80,7 +80,7 @@ jobs:
             - run: cargo test --manifest-path src-tauri/Cargo.toml
 
     # A gate on what a change pulls in, not a periodic scan: advisories move
-    # without the code moving, and the weekly Dependabot run in
+    # without the code moving, and the monthly Dependabot run in
     # .github/dependabot.yml is what covers the calendar.
     advisory:
         name: Dependency advisories
@@ -122,3 +122,38 @@ jobs:
                   echo "$SHA256  $RUNNER_TEMP/$name.tgz" | sha256sum --check
                   tar -xzf "$RUNNER_TEMP/$name.tgz" -C "$RUNNER_TEMP"
                   "$RUNNER_TEMP/$name/cargo-audit" audit --file src-tauri/Cargo.lock
+
+    # Lands a Dependabot minor or patch group once every job above is green. The
+    # branch name carries the group name from .github/dependabot.yml, which is
+    # what keeps majors and GitHub Actions bumps out. The actor check leaves a
+    # Dependabot branch that a person pushed to for that person to merge.
+    automerge:
+        name: Merge routine updates
+        needs: [test, web, desktop, advisory]
+        if: >-
+            github.event_name == 'pull_request' &&
+            github.actor == 'dependabot[bot]' &&
+            github.event.pull_request.user.login == 'dependabot[bot]' &&
+            (startsWith(github.head_ref, 'dependabot/npm_and_yarn/npm-minor-') ||
+            startsWith(github.head_ref, 'dependabot/cargo/src-tauri/cargo-minor-'))
+        runs-on: ubuntu-22.04
+        permissions:
+            contents: write
+            pull-requests: write
+            actions: write
+        env:
+            GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+            GH_REPO: ${{ github.repository }}
+        steps:
+            # Matching the head commit refuses a branch that moved after the
+            # checks above ran.
+            - name: Merge
+              env:
+                  PR: ${{ github.event.pull_request.number }}
+                  HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+              run: gh pr merge "$PR" --rebase --delete-branch --match-head-commit "$HEAD_SHA"
+            # A push made with this token starts no workflow, so the nightly has
+            # to be asked for. It is the only build that covers macOS and Windows
+            # before a release does.
+            - name: Build a nightly from the result
+              run: gh workflow run release-nightly.yml --ref main
