@@ -27,7 +27,7 @@
         "@codemirror/lang-markdown": "^6.5.3",
         "@codemirror/language": "^6.13.1",
         "@codemirror/state": "^6.7.6",
-        "@codemirror/view": "^6.44.4",
+        "@codemirror/view": "^6.44.5",
         "@fsegurai/codemirror-theme-github-dark": "^6.5.0",
         "@fsegurai/codemirror-theme-github-light": "^6.5.0",
         "@handsontable/react-wrapper": "^18.1.4",
